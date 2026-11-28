@@ -141,6 +141,15 @@
                     maxWidth="Infinity"/>
             </HBox>
 
+            <!-- Alertas de Vencimento (60 dias) -->
+            <VBox fx:id="alertasContainer" styleClass="alerta-vencimento-container" spacing="8" managed="false" visible="false">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="⚠  Lotes próximos do vencimento (60 dias)" styleClass="alerta-vencimento-titulo"/>
+                    <Label fx:id="alertasBadge" text="0" styleClass="alerta-vencimento-badge"/>
+                </HBox>
+                <VBox fx:id="alertasLista" spacing="6"/>
+            </VBox>
+
             <!-- Linha Principal de Conteúdo (Formulário + Resumo) -->
             <HBox spacing="24" VBox.vgrow="ALWAYS">
 

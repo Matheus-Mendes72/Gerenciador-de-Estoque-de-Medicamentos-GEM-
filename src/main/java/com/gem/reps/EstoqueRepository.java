@@ -23,4 +23,10 @@ public interface EstoqueRepository extends JpaRepository<Estoque, Integer> {
            "AND LOWER(COALESCE(e.principioAtivo, m.principioAtivo, '')) LIKE LOWER(CONCAT('%', :termo, '%')) " +
            "ORDER BY e.id")
     List<Estoque> findAtivosByPrincipioAtivoContaining(String termo);
+
+    // Alerta de vencimento: lotes cuja data_validade seja exatamente a data informada
+    @Query("SELECT e FROM Estoque e LEFT JOIN FETCH e.medicamento " +
+           "WHERE e.dataValidade = :data " +
+           "ORDER BY e.principioAtivo")
+    List<Estoque> findByDataValidade(@org.springframework.data.repository.query.Param("data") java.time.LocalDate data);
 }
