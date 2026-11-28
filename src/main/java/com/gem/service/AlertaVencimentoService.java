@@ -11,8 +11,9 @@ import com.gem.model.Estoque;
 import com.gem.reps.EstoqueRepository;
 
 /**
- * Serviço responsável por identificar lotes de medicamentos que vencem
- * exatamente em 60 dias a partir da data atual.
+ * Serviço responsável por identificar lotes de medicamentos com alertas de validade:
+ * 1. Lotes que vencem exatamente em 60 dias a partir da data de referência.
+ * 2. Lotes no mês atual de vencimento (mesmo mês e mesmo ano da data de referência).
  *
  * A verificação é realizada automaticamente uma vez ao dia (meia-noite),
  * usando @Scheduled do Spring Boot.
@@ -45,7 +46,7 @@ public class AlertaVencimentoService {
     }
 
     /**
-     * Conveniência: usa a data atual como referência.
+     * Conveniência: usa a data atual como referência para o alerta de 60 dias.
      */
     @Transactional(readOnly = true)
     public List<Estoque> buscarLotesProximosDoVencimento() {
@@ -53,13 +54,41 @@ public class AlertaVencimentoService {
     }
 
     /**
+     * Retorna os lotes cuja data de validade pertence ao mesmo mês e ano da data de referência.
+     * Exemplo: para data de referência 28/11/2026, retorna lotes com vencimento entre
+     * 01/11/2026 e 30/11/2026 (inclusive).
+     *
+     * Medicamentos com vencimento em anos anteriores ou meses subsequentes não são incluídos.
+     *
+     * @param dataReferencia data base para extração do mês/ano
+     */
+    @Transactional(readOnly = true)
+    public List<Estoque> buscarLotesVencimentoNoMes(LocalDate dataReferencia) {
+        if (dataReferencia == null) {
+            throw new IllegalArgumentException("Data de referência não pode ser nula.");
+        }
+        LocalDate inicioMes = dataReferencia.withDayOfMonth(1);
+        LocalDate fimMes = dataReferencia.withDayOfMonth(dataReferencia.lengthOfMonth());
+        return estoqueRepository.findByDataValidadeBetween(inicioMes, fimMes);
+    }
+
+    /**
+     * Conveniência: usa a data atual como referência para lotes no mês de vencimento.
+     */
+    @Transactional(readOnly = true)
+    public List<Estoque> buscarLotesVencimentoNoMes() {
+        return buscarLotesVencimentoNoMes(LocalDate.now());
+    }
+
+    /**
      * Verificação diária agendada (executa todo dia à meia-noite).
-     * Em uma arquitetura desktop, este método garante que o cache de alertas
-     * seja renovado automaticamente caso a aplicação permaneça aberta por
+     * Em uma arquitetura desktop, este método garante que os alertas
+     * sejam renovados automaticamente caso a aplicação permaneça aberta por
      * vários dias consecutivos.
      */
     @Scheduled(cron = "0 0 0 * * *")
     public void verificarVencimentosDiariamente() {
+        buscarLotesVencimentoNoMes();
         buscarLotesProximosDoVencimento();
     }
 }

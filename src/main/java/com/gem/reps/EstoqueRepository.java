@@ -29,4 +29,12 @@ public interface EstoqueRepository extends JpaRepository<Estoque, Integer> {
            "WHERE e.dataValidade = :data " +
            "ORDER BY e.principioAtivo")
     List<Estoque> findByDataValidade(@org.springframework.data.repository.query.Param("data") java.time.LocalDate data);
+
+    // Alerta crítico: lotes cuja data_validade esteja dentro do intervalo informado (ex: mês atual)
+    @Query("SELECT e FROM Estoque e LEFT JOIN FETCH e.medicamento " +
+           "WHERE e.dataValidade BETWEEN :inicio AND :fim " +
+           "ORDER BY e.dataValidade ASC, e.principioAtivo ASC")
+    List<Estoque> findByDataValidadeBetween(
+            @org.springframework.data.repository.query.Param("inicio") java.time.LocalDate inicio,
+            @org.springframework.data.repository.query.Param("fim") java.time.LocalDate fim);
 }

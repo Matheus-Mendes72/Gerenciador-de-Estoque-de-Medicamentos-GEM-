@@ -684,3 +684,62 @@
     -fx-font-size: 12px;
     -fx-text-fill: #94A3B8;
 }
+
+
+/* ==========================================================================
+   ALERTA CRÍTICO: MEDICAMENTOS NO MÊS DE VENCIMENTO
+   ========================================================================== */
+
+.alerta-mes-container {
+    -fx-background-color: #FEF2F2;
+    -fx-border-color: #DC2626;
+    -fx-border-width: 0 0 0 5px;
+    -fx-border-radius: 0 8px 8px 0;
+    -fx-background-radius: 0 8px 8px 0;
+    -fx-padding: 14px 18px;
+    -fx-effect: dropshadow(three-pass-box, rgba(220, 38, 38, 0.15), 6, 0, 0, 2);
+}
+
+.alerta-mes-titulo {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #991B1B;
+}
+
+.alerta-mes-item {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #FECACA;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 8px 12px;
+}
+
+.alerta-mes-medicamento {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #7F1D1D;
+}
+
+.alerta-mes-detalhe {
+    -fx-font-size: 12px;
+    -fx-text-fill: #334155;
+}
+
+.alerta-mes-tag {
+    -fx-background-color: #DC2626;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4px;
+    -fx-padding: 2px 6px;
+}
+
+.alerta-mes-badge {
+    -fx-background-color: #DC2626;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 20px;
+    -fx-padding: 2px 10px;
+}

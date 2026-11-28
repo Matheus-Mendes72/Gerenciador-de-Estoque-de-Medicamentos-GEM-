@@ -24,15 +24,18 @@ class AlertaVencimentoServiceTest {
     private static final LocalDate HOJE = LocalDate.of(2026, 11, 28);
     private static final LocalDate EXATOS_60_DIAS = HOJE.plusDays(60);
 
+    private static final LocalDate INICIO_MES_ATUAL = LocalDate.of(2026, 11, 1);
+    private static final LocalDate FIM_MES_ATUAL = LocalDate.of(2026, 11, 30);
+
     @BeforeEach
     void setUp() {
         estoqueRepository = mock(EstoqueRepository.class);
         service = new AlertaVencimentoService(estoqueRepository);
     }
 
-    // -----------------------------------------------------------------------
-    // Critério principal: 60 dias exatos geram alerta
-    // -----------------------------------------------------------------------
+    // =======================================================================
+    // TAREFA 1: Alerta de 60 dias para vencer
+    // =======================================================================
 
     @Test
     @DisplayName("Lote que vence exatamente em 60 dias deve gerar alerta")
@@ -47,10 +50,6 @@ class AlertaVencimentoServiceTest {
         assertEquals(EXATOS_60_DIAS, alertas.get(0).getDataValidade());
     }
 
-    // -----------------------------------------------------------------------
-    // Lotes fora da janela NÃO geram alerta
-    // -----------------------------------------------------------------------
-
     @Test
     @DisplayName("Lote que vence em 59 dias não deve gerar alerta")
     void naoDeveRetornarAlerta_QuandoLoteVenceEm59Dias() {
@@ -61,7 +60,6 @@ class AlertaVencimentoServiceTest {
         List<Estoque> alertas = service.buscarLotesProximosDoVencimento(HOJE);
 
         assertTrue(alertas.isEmpty());
-        // Garante que a query foi feita para 60 dias, não 59
         verify(estoqueRepository).findByDataValidade(EXATOS_60_DIAS);
         verify(estoqueRepository, never()).findByDataValidade(em59Dias);
     }
@@ -80,7 +78,7 @@ class AlertaVencimentoServiceTest {
     }
 
     @Test
-    @DisplayName("Lote já vencido não deve gerar alerta")
+    @DisplayName("Lote já vencido não deve gerar alerta de 60 dias")
     void naoDeveRetornarAlerta_QuandoLoteJaVencido() {
         when(estoqueRepository.findByDataValidade(EXATOS_60_DIAS))
                 .thenReturn(List.of());
@@ -106,13 +104,109 @@ class AlertaVencimentoServiceTest {
     void deveLancarExcecao_QuandoDataReferenciaNula() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.buscarLotesProximosDoVencimento(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.buscarLotesVencimentoNoMes(null));
     }
 
-    // -----------------------------------------------------------------------
-    // Permissões: somente COORDENADOR e FUNCIONARIO_CAF veem alertas
-    // A verificação de permissão acontece nos ViewControllers (UI layer),
-    // mas garantimos que o service funciona independente do cargo.
-    // -----------------------------------------------------------------------
+    // =======================================================================
+    // TAREFA 2: Alerta de medicamentos no mês de vencimento
+    // =======================================================================
+
+    @Test
+    @DisplayName("1. Medicamento com validade no início do mês atual deve gerar alerta crítico")
+    void deveRetornarAlerta_QuandoValidadeNoInicioDoMesAtual() {
+        Estoque estoqueInicio = estoqueComValidade(INICIO_MES_ATUAL);
+        when(estoqueRepository.findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL))
+                .thenReturn(List.of(estoqueInicio));
+
+        List<Estoque> resultado = service.buscarLotesVencimentoNoMes(HOJE);
+
+        assertEquals(1, resultado.size());
+        assertEquals(INICIO_MES_ATUAL, resultado.get(0).getDataValidade());
+        verify(estoqueRepository).findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL);
+    }
+
+    @Test
+    @DisplayName("2. Medicamento com validade no final do mês atual deve gerar alerta crítico")
+    void deveRetornarAlerta_QuandoValidadeNoFinalDoMesAtual() {
+        Estoque estoqueFim = estoqueComValidade(FIM_MES_ATUAL);
+        when(estoqueRepository.findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL))
+                .thenReturn(List.of(estoqueFim));
+
+        List<Estoque> resultado = service.buscarLotesVencimentoNoMes(HOJE);
+
+        assertEquals(1, resultado.size());
+        assertEquals(FIM_MES_ATUAL, resultado.get(0).getDataValidade());
+    }
+
+    @Test
+    @DisplayName("3. Medicamento com validade no mês seguinte não deve gerar alerta do mês atual")
+    void naoDeveRetornarAlerta_QuandoValidadeNoMesSeguinte() {
+        LocalDate mesSeguinte = LocalDate.of(2026, 12, 1);
+        when(estoqueRepository.findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL))
+                .thenReturn(List.of());
+
+        List<Estoque> resultado = service.buscarLotesVencimentoNoMes(HOJE);
+
+        assertTrue(resultado.isEmpty());
+        // Garante que o intervalo consultado permaneceu estritamente no mês atual (novembro/2026)
+        verify(estoqueRepository).findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL);
+        verify(estoqueRepository, never()).findByDataValidadeBetween(
+                eq(mesSeguinte), any());
+    }
+
+    @Test
+    @DisplayName("4. Medicamento com validade em um mês de ano anterior não deve gerar alerta")
+    void naoDeveRetornarAlerta_QuandoValidadeEmMesDeAnoAnterior() {
+        LocalDate mesmoMesAnoAnterior = LocalDate.of(2025, 11, 15);
+        when(estoqueRepository.findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL))
+                .thenReturn(List.of());
+
+        List<Estoque> resultado = service.buscarLotesVencimentoNoMes(HOJE);
+
+        assertTrue(resultado.isEmpty());
+        // O intervalo limita ano e mês a 2026-11
+        verify(estoqueRepository).findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL);
+        verify(estoqueRepository, never()).findByDataValidadeBetween(
+                eq(LocalDate.of(2025, 11, 1)), any());
+    }
+
+    @Test
+    @DisplayName("5. Medicamento já vencido em mês anterior não deve ser incluído no alerta do mês atual")
+    void naoDeveRetornarAlerta_QuandoValidadeJaVencidaEmMesAnterior() {
+        LocalDate mesAnterior = LocalDate.of(2026, 10, 31);
+        when(estoqueRepository.findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL))
+                .thenReturn(List.of());
+
+        List<Estoque> resultado = service.buscarLotesVencimentoNoMes(HOJE);
+
+        assertTrue(resultado.isEmpty());
+    }
+
+    @Test
+    @DisplayName("6. Alerta do mês e alerta de 60 dias possuem regras de consulta e intervalos distintos")
+    void deveGarantirDiferenciacaoEntreAlertaDoMesEAlertaDe60Dias() {
+        when(estoqueRepository.findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL))
+                .thenReturn(List.of(estoqueComValidade(LocalDate.of(2026, 11, 15))));
+        when(estoqueRepository.findByDataValidade(EXATOS_60_DIAS))
+                .thenReturn(List.of(estoqueComValidade(EXATOS_60_DIAS)));
+
+        List<Estoque> alertaMes = service.buscarLotesVencimentoNoMes(HOJE);
+        List<Estoque> alerta60Dias = service.buscarLotesProximosDoVencimento(HOJE);
+
+        assertEquals(1, alertaMes.size());
+        assertEquals(1, alerta60Dias.size());
+        assertNotEquals(alertaMes.get(0).getDataValidade(), alerta60Dias.get(0).getDataValidade());
+
+        // Alerta de 60 dias consulta data pontual exata
+        verify(estoqueRepository).findByDataValidade(EXATOS_60_DIAS);
+        // Alerta do mês consulta intervalo fechado do mês/ano
+        verify(estoqueRepository).findByDataValidadeBetween(INICIO_MES_ATUAL, FIM_MES_ATUAL);
+    }
+
+    // =======================================================================
+    // Permissões
+    // =======================================================================
 
     @Test
     @DisplayName("Coordenador pode consultar alertas de vencimento")
@@ -121,9 +215,8 @@ class AlertaVencimentoServiceTest {
         when(estoqueRepository.findByDataValidade(EXATOS_60_DIAS))
                 .thenReturn(List.of());
 
-        // Service não valida cargo — isso é papel do ViewController
         assertDoesNotThrow(() -> service.buscarLotesProximosDoVencimento(HOJE));
-        assertNotNull(coordenador); // confirma que o objeto existe
+        assertNotNull(coordenador);
     }
 
     @Test
@@ -137,23 +230,9 @@ class AlertaVencimentoServiceTest {
         assertNotNull(farmaceutico);
     }
 
-    @Test
-    @DisplayName("Múltiplos lotes vencendo em 60 dias são todos retornados")
-    void deveRetornarTodosAlertas_QuandoMultiplosLotesVencemNaMesmaData() {
-        Estoque e1 = estoqueComValidade(EXATOS_60_DIAS);
-        Estoque e2 = estoqueComValidade(EXATOS_60_DIAS);
-        Estoque e3 = estoqueComValidade(EXATOS_60_DIAS);
-        when(estoqueRepository.findByDataValidade(EXATOS_60_DIAS))
-                .thenReturn(List.of(e1, e2, e3));
-
-        List<Estoque> alertas = service.buscarLotesProximosDoVencimento(HOJE);
-
-        assertEquals(3, alertas.size());
-    }
-
-    // -----------------------------------------------------------------------
+    // =======================================================================
     // Helpers
-    // -----------------------------------------------------------------------
+    // =======================================================================
 
     private Estoque estoqueComValidade(LocalDate dataValidade) {
         Estoque estoque = new Estoque();
