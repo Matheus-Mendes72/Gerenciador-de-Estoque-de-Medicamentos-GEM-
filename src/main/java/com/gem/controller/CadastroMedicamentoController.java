@@ -11,8 +11,10 @@ import com.gem.view.ViewManager;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import java.time.LocalDate;
 import javafx.stage.Stage;
 
 import org.springframework.stereotype.Controller;
@@ -50,6 +52,9 @@ public class CadastroMedicamentoController {
 
     @FXML
     private TextField campoLote;
+
+    @FXML
+    private DatePicker campoDataValidade;
 
     @FXML
     private TextField campoResponsavel;
@@ -136,10 +141,24 @@ public class CadastroMedicamentoController {
         medicamento.setLaboratorio(campoLaboratorio.getText().trim());
         medicamento.setAtivo(true);
 
-        // 4. Criar o objeto Estoque inicial com lote
+        // 4. Criar o objeto Estoque inicial com lote e validade
         Estoque estoque = new Estoque();
         estoque.setLote(campoLote.getText().trim());
         estoque.setQuantidade(quantidade);
+
+        // Validade do lote (opcional — campo pode ficar em branco)
+        if (campoDataValidade != null && campoDataValidade.getValue() != null) {
+            LocalDate validade = campoDataValidade.getValue();
+            if (validade.isBefore(LocalDate.now())) {
+                mostrarAlerta(
+                        Alert.AlertType.WARNING,
+                        "Data inválida",
+                        "A data de validade não pode ser anterior à data atual."
+                );
+                return;
+            }
+            estoque.setDataValidade(validade);
+        }
 
         // 5. Salvar os dados via serviço
         try {
@@ -174,6 +193,7 @@ public class CadastroMedicamentoController {
         if (campoLaboratorio != null) campoLaboratorio.clear();
         if (campoQuantidade != null) campoQuantidade.clear();
         if (campoLote != null) campoLote.clear();
+        if (campoDataValidade != null) campoDataValidade.setValue(null);
     }
 
     @FXML
