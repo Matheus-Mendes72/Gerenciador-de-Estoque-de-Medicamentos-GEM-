@@ -141,6 +141,24 @@
                     maxWidth="Infinity"/>
             </HBox>
 
+            <!-- Alerta Crítico: Lotes no Mês de Vencimento -->
+            <VBox fx:id="alertasMesContainer" styleClass="alerta-mes-container" spacing="8" managed="false" visible="false">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="🚨  Lotes no mês de vencimento — Retirada Imediata" styleClass="alerta-mes-titulo"/>
+                    <Label fx:id="alertasMesBadge" text="0" styleClass="alerta-mes-badge"/>
+                </HBox>
+                <VBox fx:id="alertasMesLista" spacing="6"/>
+            </VBox>
+
+            <!-- Alertas de Vencimento (60 dias) -->
+            <VBox fx:id="alertasContainer" styleClass="alerta-vencimento-container" spacing="8" managed="false" visible="false">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="⚠  Lotes próximos do vencimento (60 dias)" styleClass="alerta-vencimento-titulo"/>
+                    <Label fx:id="alertasBadge" text="0" styleClass="alerta-vencimento-badge"/>
+                </HBox>
+                <VBox fx:id="alertasLista" spacing="6"/>
+            </VBox>
+
             <!-- Linha Principal de Conteúdo (Formulário + Resumo) -->
             <HBox spacing="24" VBox.vgrow="ALWAYS">
 
