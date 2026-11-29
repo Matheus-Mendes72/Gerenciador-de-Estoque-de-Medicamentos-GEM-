@@ -13,6 +13,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
+<?import javafx.scene.control.DatePicker?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.VBox?>
 
@@ -205,8 +206,21 @@
                             GridPane.columnIndex="1"
                             GridPane.rowIndex="5"/>
 
-                        <!-- Linha 4: Responsável pelo Cadastro -->
-                        <Label text="RESPONSÁVEL PELO REGISTRO" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="6" GridPane.columnSpan="2"/>
+                        <!-- Linha 4: Validade do Lote -->
+                        <Label text="VALIDADE DO LOTE" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="6" GridPane.columnSpan="2"/>
+
+                        <DatePicker
+                            fx:id="campoDataValidade"
+                            prefHeight="40.0"
+                            maxWidth="Infinity"
+                            promptText="dd/mm/aaaa"
+                            styleClass="text-input-field"
+                            GridPane.columnIndex="0"
+                            GridPane.rowIndex="7"
+                            GridPane.columnSpan="2"/>
+
+                        <!-- Linha 5: Responsável pelo Cadastro -->
+                        <Label text="RESPONSÁVEL PELO REGISTRO" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="8" GridPane.columnSpan="2"/>
 
                         <TextField
                             fx:id="campoResponsavel"
@@ -216,10 +230,12 @@
                             text="COORDENADOR"
                             styleClass="readonly-field"
                             GridPane.columnIndex="0"
-                            GridPane.rowIndex="7"
+                            GridPane.rowIndex="9"
                             GridPane.columnSpan="2"/>
 
                         <rowConstraints>
+                            <RowConstraints/>
+                            <RowConstraints/>
                             <RowConstraints/>
                             <RowConstraints/>
                             <RowConstraints/>

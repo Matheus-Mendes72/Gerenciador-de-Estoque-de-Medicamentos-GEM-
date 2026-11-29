@@ -19,7 +19,9 @@ import javafx.util.StringConverter;
 
 import org.springframework.stereotype.Component;
 
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class MovimentacaoViewController {
@@ -60,6 +62,17 @@ public class MovimentacaoViewController {
     @FXML
     private ComboBox<String> setorComboBox;
 
+    // US-22: campo de busca por princípio ativo
+    @FXML
+    private TextField buscaMedicamentoField;
+
+    // US-22: label informativo quando nenhum resultado é encontrado
+    @FXML
+    private Label semResultadoLabel;
+
+    // cache de todos os itens ativos do estoque para filtragem local
+    private List<Estoque> todosItensEstoque = List.of();
+
     private final MovimentacaoController movimentacaoController;
     private final SessaoUsuario sessaoUsuario;
     private final ViewManager viewManager;
@@ -69,8 +82,7 @@ public class MovimentacaoViewController {
             MovimentacaoController movimentacaoController,
             SessaoUsuario sessaoUsuario,
             ViewManager viewManager,
-            EstoqueRepository estoqueRepository
-    ) {
+            EstoqueRepository estoqueRepository) {
         this.movimentacaoController = movimentacaoController;
         this.sessaoUsuario = sessaoUsuario;
         this.viewManager = viewManager;
@@ -84,20 +96,16 @@ public class MovimentacaoViewController {
             return;
         }
 
-        Usuario usuario =
-                sessaoUsuario.getUsuarioAtual();
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
 
         usuarioLabel.setText(
-                usuario.getCargo().name()
-        );
+                usuario.getCargo().name());
 
         acessoLabel.setText(
-                "Acesso: " + formatarCargo(usuario)
-        );
+                "Acesso: " + formatarCargo(usuario));
 
         resumoDispensadorLabel.setText(
-                formatarCargo(usuario)
-        );
+                formatarCargo(usuario));
 
         if (setorComboBox != null) {
 
@@ -105,12 +113,17 @@ public class MovimentacaoViewController {
 
             for (SetorHosp setor : SetorHosp.values()) {
                 setorComboBox.getItems().add(
-                        formatarSetor(setor)
-                );
+                        formatarSetor(setor));
             }
         }
 
         carregarComboMedicamentos();
+
+        // US-22: busca em tempo real por princípio ativo
+        if (buscaMedicamentoField != null) {
+            buscaMedicamentoField.textProperty().addListener(
+                    (obs, anterior, atual) -> filtrarMedicamentos(atual));
+        }
     }
 
     private void carregarComboMedicamentos() {
@@ -118,11 +131,62 @@ public class MovimentacaoViewController {
             return;
         }
 
-        medicamentoComboBox.getItems().clear();
+        // US-22: carrega todos os itens ativos e guarda em cache local
+        todosItensEstoque = estoqueRepository.findAllAtivos();
 
-        List<Estoque> lista = estoqueRepository.findAllAtivos();
-        medicamentoComboBox.setItems(FXCollections.observableArrayList(lista));
+        aplicarConverterEstoque();
+        filtrarMedicamentos(buscaMedicamentoField != null ? buscaMedicamentoField.getText() : "");
+    }
 
+    /**
+     * US-22: filtra o ComboBox de medicamentos em tempo real conforme o
+     * princípio ativo digitado. A filtragem é feita sobre o cache local
+     * para não disparar queries a cada tecla pressionada.
+     */
+    private void filtrarMedicamentos(String termo) {
+        if (medicamentoComboBox == null) {
+            return;
+        }
+
+        List<Estoque> filtrados;
+
+        if (termo == null || termo.isBlank()) {
+            filtrados = todosItensEstoque;
+        } else {
+            String termoNorm = normalizar(termo);
+            filtrados = todosItensEstoque.stream()
+                    .filter(e -> {
+                        String pa = e.getPrincipioAtivo();
+                        return pa != null && normalizar(pa).contains(termoNorm);
+                    })
+                    .toList();
+        }
+
+        medicamentoComboBox.setItems(FXCollections.observableArrayList(filtrados));
+
+        // US-22: exibe aviso quando nenhum resultado é encontrado
+        if (semResultadoLabel != null) {
+            semResultadoLabel.setVisible(filtrados.isEmpty() && termo != null && !termo.isBlank());
+            semResultadoLabel.setManaged(filtrados.isEmpty() && termo != null && !termo.isBlank());
+        }
+
+        // abre o popup somente se houver resultados e o campo não estiver vazio
+        if (!filtrados.isEmpty() && termo != null && !termo.isBlank()) {
+            if (!medicamentoComboBox.isShowing()) {
+                medicamentoComboBox.show();
+            }
+        }
+    }
+
+    /** Ignora maiúsculas/minúsculas e acentos para a busca. */
+    private String normalizar(String texto) {
+        return Normalizer.normalize(texto, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toLowerCase(Locale.ROOT)
+                .trim();
+    }
+
+    private void aplicarConverterEstoque() {
         medicamentoComboBox.setConverter(new StringConverter<>() {
             @Override
             public String toString(Estoque estoque) {
@@ -144,6 +208,12 @@ public class MovimentacaoViewController {
                     sb.append(" | Lote: ").append(estoque.getLote());
                 }
 
+                if (estoque.getDataValidade() != null) {
+                    sb.append(" | Val: ").append(
+                            estoque.getDataValidade().format(
+                                    java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+                }
+
                 if (estoque.getQuantidade() != null) {
                     sb.append(" (Saldo: ").append(estoque.getQuantidade()).append(")");
                 }
@@ -161,26 +231,21 @@ public class MovimentacaoViewController {
     @FXML
     private void confirmarSaida() {
 
-        Usuario usuario =
-                sessaoUsuario.getUsuarioAtual();
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
 
         if (usuario == null) {
 
             mostrarErro(
-                    "Usuário não autenticado."
-            );
+                    "Usuário não autenticado.");
 
             return;
         }
 
-        Integer estoqueId =
-                obterEstoqueId();
+        Integer estoqueId = obterEstoqueId();
 
-        Integer quantidade =
-                obterQuantidade();
+        Integer quantidade = obterQuantidade();
 
-        SetorHosp setor =
-                obterSetor();
+        SetorHosp setor = obterSetor();
 
         if (estoqueId == null
                 || quantidade == null
@@ -189,27 +254,23 @@ public class MovimentacaoViewController {
             return;
         }
 
-        String motivo =
-                motivoField != null
-                        ? motivoField.getText()
-                        : "";
+        String motivo = motivoField != null
+                ? motivoField.getText()
+                : "";
 
         try {
 
-            Historico historico =
-                    movimentacaoController.registrarSaida(
-                            estoqueId,
-                            quantidade,
-                            setor,
-                            motivo,
-                            usuario
-                    );
+            Historico historico = movimentacaoController.registrarSaida(
+                    estoqueId,
+                    quantidade,
+                    setor,
+                    motivo,
+                    usuario);
 
             atualizarResumo(historico);
 
             mostrarSucesso(
-                    "Saída registrada com sucesso."
-            );
+                    "Saída registrada com sucesso.");
 
             limparCampos();
             carregarComboMedicamentos();
@@ -221,34 +282,28 @@ public class MovimentacaoViewController {
             mostrarErro(
                     e.getMessage() != null
                             ? e.getMessage()
-                            : "Não foi possível registrar a saída."
-            );
+                            : "Não foi possível registrar a saída.");
         }
     }
 
     @FXML
     private void confirmarRetorno() {
 
-        Usuario usuario =
-                sessaoUsuario.getUsuarioAtual();
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
 
         if (usuario == null) {
 
             mostrarErro(
-                    "Usuário não autenticado."
-            );
+                    "Usuário não autenticado.");
 
             return;
         }
 
-        Integer estoqueId =
-                obterEstoqueId();
+        Integer estoqueId = obterEstoqueId();
 
-        Integer quantidade =
-                obterQuantidade();
+        Integer quantidade = obterQuantidade();
 
-        SetorHosp setor =
-                obterSetor();
+        SetorHosp setor = obterSetor();
 
         if (estoqueId == null
                 || quantidade == null
@@ -257,27 +312,23 @@ public class MovimentacaoViewController {
             return;
         }
 
-        String motivo =
-                motivoField != null
-                        ? motivoField.getText()
-                        : "";
+        String motivo = motivoField != null
+                ? motivoField.getText()
+                : "";
 
         try {
 
-            Historico historico =
-                    movimentacaoController.registrarRetorno(
-                            estoqueId,
-                            quantidade,
-                            setor,
-                            motivo,
-                            usuario
-                    );
+            Historico historico = movimentacaoController.registrarRetorno(
+                    estoqueId,
+                    quantidade,
+                    setor,
+                    motivo,
+                    usuario);
 
             atualizarResumo(historico);
 
             mostrarSucesso(
-                    "Retorno registrado com sucesso."
-            );
+                    "Retorno registrado com sucesso.");
 
             limparCampos();
             carregarComboMedicamentos();
@@ -289,8 +340,7 @@ public class MovimentacaoViewController {
             mostrarErro(
                     e.getMessage() != null
                             ? e.getMessage()
-                            : "Não foi possível registrar o retorno."
-            );
+                            : "Não foi possível registrar o retorno.");
         }
     }
 
@@ -301,10 +351,9 @@ public class MovimentacaoViewController {
 
         try {
 
-            Stage stage =
-                    (Stage) usuarioLabel
-                            .getScene()
-                            .getWindow();
+            Stage stage = (Stage) usuarioLabel
+                    .getScene()
+                    .getWindow();
 
             viewManager.mostrarLogin(stage);
 
@@ -313,8 +362,7 @@ public class MovimentacaoViewController {
             e.printStackTrace();
 
             mostrarErro(
-                    "Não foi possível voltar para o login."
-            );
+                    "Não foi possível voltar para o login.");
         }
     }
 
@@ -323,10 +371,9 @@ public class MovimentacaoViewController {
 
         try {
 
-            Stage stage =
-                    (Stage) usuarioLabel
-                            .getScene()
-                            .getWindow();
+            Stage stage = (Stage) usuarioLabel
+                    .getScene()
+                    .getWindow();
 
             viewManager.mostrarHistorico(stage);
 
@@ -335,8 +382,7 @@ public class MovimentacaoViewController {
             e.printStackTrace();
 
             mostrarErro(
-                    "Não foi possível abrir o histórico."
-            );
+                    "Não foi possível abrir o histórico.");
         }
     }
 
@@ -345,10 +391,9 @@ public class MovimentacaoViewController {
 
         try {
 
-            Stage stage =
-                    (Stage) usuarioLabel
-                            .getScene()
-                            .getWindow();
+            Stage stage = (Stage) usuarioLabel
+                    .getScene()
+                    .getWindow();
 
             viewManager.mostrarEstoque(stage);
 
@@ -357,8 +402,7 @@ public class MovimentacaoViewController {
             e.printStackTrace();
 
             mostrarErro(
-                    "Não foi possível abrir o estoque."
-            );
+                    "Não foi possível abrir o estoque.");
         }
     }
 
@@ -367,10 +411,9 @@ public class MovimentacaoViewController {
 
         try {
 
-            Stage stage =
-                    (Stage) usuarioLabel
-                            .getScene()
-                            .getWindow();
+            Stage stage = (Stage) usuarioLabel
+                    .getScene()
+                    .getWindow();
 
             viewManager.mostrarCadastroMedicamento(stage);
 
@@ -379,8 +422,7 @@ public class MovimentacaoViewController {
             e.printStackTrace();
 
             mostrarErro(
-                    "Não foi possível abrir o cadastro de medicamentos."
-            );
+                    "Não foi possível abrir o cadastro de medicamentos.");
         }
     }
 
@@ -389,10 +431,9 @@ public class MovimentacaoViewController {
 
         try {
 
-            Stage stage =
-                    (Stage) usuarioLabel
-                            .getScene()
-                            .getWindow();
+            Stage stage = (Stage) usuarioLabel
+                    .getScene()
+                    .getWindow();
 
             viewManager.mostrarRemoverMedicamento(stage);
 
@@ -401,8 +442,7 @@ public class MovimentacaoViewController {
             e.printStackTrace();
 
             mostrarErro(
-                    "Não foi possível abrir a remoção de medicamentos."
-            );
+                    "Não foi possível abrir a remoção de medicamentos.");
         }
     }
 
@@ -475,30 +515,25 @@ public class MovimentacaoViewController {
 
     private Integer obterQuantidade() {
 
-        String texto =
-                quantidadeField.getText();
+        String texto = quantidadeField.getText();
 
         if (texto == null || texto.isBlank()) {
 
             mostrarErro(
-                    "Informe a quantidade."
-            );
+                    "Informe a quantidade.");
 
             return null;
         }
 
         try {
 
-            int quantidade =
-                    Integer.parseInt(
-                            texto.trim()
-                    );
+            int quantidade = Integer.parseInt(
+                    texto.trim());
 
             if (quantidade <= 0) {
 
                 mostrarErro(
-                        "A quantidade deve ser maior que zero."
-                );
+                        "A quantidade deve ser maior que zero.");
 
                 return null;
             }
@@ -508,8 +543,7 @@ public class MovimentacaoViewController {
         } catch (NumberFormatException e) {
 
             mostrarErro(
-                    "A quantidade deve ser um número inteiro."
-            );
+                    "A quantidade deve ser um número inteiro.");
 
             return null;
         }
@@ -517,14 +551,12 @@ public class MovimentacaoViewController {
 
     private SetorHosp obterSetor() {
 
-        String texto =
-                setorComboBox.getValue();
+        String texto = setorComboBox.getValue();
 
         if (texto == null || texto.isBlank()) {
 
             mostrarErro(
-                    "Selecione o setor."
-            );
+                    "Selecione o setor.");
 
             return null;
         }
@@ -542,23 +574,19 @@ public class MovimentacaoViewController {
     }
 
     private void atualizarResumo(
-            Historico historico
-    ) {
+            Historico historico) {
 
         if (resumoDataHoraLabel != null) {
 
             resumoDataHoraLabel.setText(
-                    historico.getDataMov().toString()
-            );
+                    historico.getDataMov().toString());
         }
 
         if (resumoDestinoLabel != null) {
 
             resumoDestinoLabel.setText(
                     formatarSetor(
-                            historico.getSetorHosp()
-                    )
-            );
+                            historico.getSetorHosp()));
         }
 
         if (resumoItemLabel != null) {
@@ -572,8 +600,7 @@ public class MovimentacaoViewController {
                 }
             }
             resumoItemLabel.setText(
-                    nome + " | Qtd: " + historico.getQuantidade()
-            );
+                    nome + " | Qtd: " + historico.getQuantidade());
         }
     }
 
@@ -582,6 +609,16 @@ public class MovimentacaoViewController {
         if (medicamentoComboBox != null) {
             medicamentoComboBox.setValue(null);
             medicamentoComboBox.getSelectionModel().clearSelection();
+        }
+
+        // US-22: limpa o campo de busca e reexibe todos os itens
+        if (buscaMedicamentoField != null) {
+            buscaMedicamentoField.clear();
+        }
+
+        if (semResultadoLabel != null) {
+            semResultadoLabel.setVisible(false);
+            semResultadoLabel.setManaged(false);
         }
 
         if (medicamentoField != null) {
@@ -598,54 +635,50 @@ public class MovimentacaoViewController {
     }
 
     private String formatarCargo(
-            Usuario usuario
-    ) {
+            Usuario usuario) {
 
         return switch (usuario.getCargo()) {
 
             case COORDENADOR ->
-                    "Coordenador";
+                "Coordenador";
 
             case FUNCIONARIO_CAF ->
-                    "Farmacêutico";
+                "Farmacêutico";
 
             case FUNCIONARIO_SAT ->
-                    "Técnico de Enfermagem";
+                "Técnico de Enfermagem";
         };
     }
 
     private String formatarSetor(
-            SetorHosp setor
-    ) {
+            SetorHosp setor) {
 
         return switch (setor) {
 
             case SATELITE ->
-                    "Satélite";
+                "Satélite";
 
             case EMERGENCIA ->
-                    "Emergência";
+                "Emergência";
 
             case CLINICA_MEDICA ->
-                    "Clínica Médica";
+                "Clínica Médica";
 
             case PEDIATRIA ->
-                    "Pediatria";
+                "Pediatria";
 
             case MATERNIDADE ->
-                    "Maternidade";
+                "Maternidade";
 
             case ESTABILIZACAO ->
-                    "Estabilização";
+                "Estabilização";
         };
     }
 
     private void mostrarErro(
-            String mensagem
-    ) {
+            String mensagem) {
 
-        Alert alert =
-                new Alert(Alert.AlertType.ERROR);
+        Alert alert = new Alert(Alert.AlertType.ERROR);
 
         alert.setTitle("GEM");
         alert.setHeaderText(null);
@@ -655,11 +688,9 @@ public class MovimentacaoViewController {
     }
 
     private void mostrarSucesso(
-            String mensagem
-    ) {
+            String mensagem) {
 
-        Alert alert =
-                new Alert(Alert.AlertType.INFORMATION);
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
 
         alert.setTitle("GEM");
         alert.setHeaderText(null);
