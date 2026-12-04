@@ -1,12 +1,15 @@
 package com.gem.view;
 
 import com.gem.controller.MovimentacaoController;
+import com.gem.model.CargoProfissional;
 import com.gem.model.Estoque;
 import com.gem.model.Historico;
 import com.gem.model.SetorHosp;
 import com.gem.model.Usuario;
 import com.gem.reps.EstoqueRepository;
 import com.gem.security.SessaoUsuario;
+import com.gem.service.AlertaEstoqueBaixoService;
+import com.gem.service.AlertaEstoqueBaixoService.AlertaEstoqueBaixo;
 import com.gem.service.AlertaVencimentoService;
 
 import javafx.collections.FXCollections;
@@ -14,6 +17,7 @@ import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -72,6 +76,16 @@ public class MovimentacaoViewController {
     @FXML
     private Label semResultadoLabel;
 
+    // Alertas máximos: medicamentos já vencidos — somente COORDENADOR e FUNCIONARIO_CAF
+    @FXML
+    private VBox alertasVencidosContainer;
+
+    @FXML
+    private VBox alertasVencidosLista;
+
+    @FXML
+    private Label alertasVencidosBadge;
+
     // Alertas de vencimento (60 dias) — somente COORDENADOR e FUNCIONARIO_CAF
     @FXML
     private VBox alertasContainer;
@@ -92,6 +106,16 @@ public class MovimentacaoViewController {
     @FXML
     private Label alertasMesBadge;
 
+    // Alertas de estoque baixo — somente COORDENADOR e FUNCIONARIO_CAF
+    @FXML
+    private VBox alertasEstoqueBaixoContainer;
+
+    @FXML
+    private VBox alertasEstoqueBaixoLista;
+
+    @FXML
+    private Label alertasEstoqueBaixoBadge;
+
     // cache de todos os itens ativos do estoque para filtragem local
     private List<Estoque> todosItensEstoque = List.of();
 
@@ -100,6 +124,7 @@ public class MovimentacaoViewController {
     private final ViewManager viewManager;
     private final EstoqueRepository estoqueRepository;
     private final AlertaVencimentoService alertaVencimentoService;
+    private final AlertaEstoqueBaixoService alertaEstoqueBaixoService;
 
     private static final java.time.format.DateTimeFormatter FORMATO_DATA =
             java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -109,12 +134,14 @@ public class MovimentacaoViewController {
             SessaoUsuario sessaoUsuario,
             ViewManager viewManager,
             EstoqueRepository estoqueRepository,
-            AlertaVencimentoService alertaVencimentoService) {
+            AlertaVencimentoService alertaVencimentoService,
+            AlertaEstoqueBaixoService alertaEstoqueBaixoService) {
         this.movimentacaoController = movimentacaoController;
         this.sessaoUsuario = sessaoUsuario;
         this.viewManager = viewManager;
         this.estoqueRepository = estoqueRepository;
         this.alertaVencimentoService = alertaVencimentoService;
+        this.alertaEstoqueBaixoService = alertaEstoqueBaixoService;
     }
 
     @FXML
@@ -154,140 +181,103 @@ public class MovimentacaoViewController {
         }
 
         // Alertas de vencimento: somente COORDENADOR e FUNCIONARIO_CAF
-        if (usuario.getCargo() == com.gem.model.CargoProfissional.COORDENADOR
-                || usuario.getCargo() == com.gem.model.CargoProfissional.FUNCIONARIO_CAF) {
+        if (isCoordenadorOuFarmaceutico(usuario)) {
             carregarAlertas();
         }
     }
 
+    private boolean isCoordenadorOuFarmaceutico(Usuario usuario) {
+        return usuario != null && (usuario.getCargo() == CargoProfissional.COORDENADOR
+                || usuario.getCargo() == CargoProfissional.FUNCIONARIO_CAF);
+    }
+
     private void carregarAlertas() {
+        carregarAlertasVencidos();
         carregarAlertasMes();
         carregarAlertas60Dias();
+        carregarAlertasEstoqueBaixo();
+    }
+
+    private void carregarAlertasVencidos() {
+        List<Estoque> lotesVencidos = alertaVencimentoService.buscarLotesVencidos();
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
+        boolean podeDescartar = usuario != null && usuario.getCargo() == CargoProfissional.COORDENADOR;
+
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasVencidosContainer,
+                alertasVencidosLista,
+                alertasVencidosBadge,
+                lotesVencidos,
+                estoque -> AlertaVencimentoCardHelper.criarItemAlertaVencido(
+                        estoque,
+                        podeDescartar ? this::abrirRemocaoParaDescarte : null
+                )
+        );
     }
 
     private void carregarAlertasMes() {
-        if (alertasMesContainer == null || alertasMesLista == null) {
-            return;
-        }
-
-        java.util.List<Estoque> lotesMes = alertaVencimentoService.buscarLotesVencimentoNoMes();
-
-        if (lotesMes.isEmpty()) {
-            alertasMesContainer.setVisible(false);
-            alertasMesContainer.setManaged(false);
-            return;
-        }
-
-        alertasMesLista.getChildren().clear();
-        for (Estoque estoque : lotesMes) {
-            alertasMesLista.getChildren().add(criarItemAlertaMes(estoque));
-        }
-
-        if (alertasMesBadge != null) {
-            alertasMesBadge.setText(String.valueOf(lotesMes.size()));
-        }
-
-        alertasMesContainer.setVisible(true);
-        alertasMesContainer.setManaged(true);
+        List<Estoque> lotesMes = alertaVencimentoService.buscarLotesVencimentoNoMes().stream()
+                .filter(estoque -> !alertaVencimentoService.estaVencido(estoque))
+                .toList();
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasMesContainer,
+                alertasMesLista,
+                alertasMesBadge,
+                lotesMes,
+                AlertaVencimentoCardHelper::criarItemAlertaMes
+        );
     }
 
     private void carregarAlertas60Dias() {
-        if (alertasContainer == null || alertasLista == null) {
-            return;
-        }
-
-        java.util.List<Estoque> lotes60Dias = alertaVencimentoService.buscarLotesProximosDoVencimento();
-
-        if (lotes60Dias.isEmpty()) {
-            alertasContainer.setVisible(false);
-            alertasContainer.setManaged(false);
-            return;
-        }
-
-        alertasLista.getChildren().clear();
-        for (Estoque estoque : lotes60Dias) {
-            alertasLista.getChildren().add(criarItemAlerta60Dias(estoque));
-        }
-
-        if (alertasBadge != null) {
-            alertasBadge.setText(String.valueOf(lotes60Dias.size()));
-        }
-
-        alertasContainer.setVisible(true);
-        alertasContainer.setManaged(true);
+        List<Estoque> lotes60Dias = alertaVencimentoService.buscarLotesProximosDoVencimento();
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasContainer,
+                alertasLista,
+                alertasBadge,
+                lotes60Dias,
+                AlertaVencimentoCardHelper::criarItemAlerta60Dias
+        );
     }
 
-    private VBox criarItemAlertaMes(Estoque estoque) {
-        VBox item = new VBox(4);
-        item.getStyleClass().add("alerta-mes-item");
+    private void carregarAlertasEstoqueBaixo() {
+        List<AlertaEstoqueBaixo> itensBaixos = alertaEstoqueBaixoService.buscarMedicamentosComEstoqueBaixo();
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
+        boolean podeAjustar = usuario != null && usuario.getCargo() == CargoProfissional.COORDENADOR;
 
-        javafx.scene.layout.HBox headerItem = new javafx.scene.layout.HBox(10);
-        headerItem.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-
-        String nomeMed = estoque.getPrincipioAtivo() != null
-                ? estoque.getPrincipioAtivo()
-                : "Medicamento #" + estoque.getId();
-        if (estoque.getDose() != null && !estoque.getDose().isBlank()) {
-            nomeMed += " " + estoque.getDose();
-        }
-        Label labelMed = new Label(nomeMed);
-        labelMed.getStyleClass().add("alerta-mes-medicamento");
-
-        Label tagCritica = new Label("VENCE NESTE MÊS");
-        tagCritica.getStyleClass().add("alerta-mes-tag");
-
-        headerItem.getChildren().addAll(labelMed, tagCritica);
-
-        StringBuilder detalhe = new StringBuilder();
-        if (estoque.getPrincipioAtivo() != null) {
-            detalhe.append("Princípio Ativo: ").append(estoque.getPrincipioAtivo()).append("  |  ");
-        }
-        if (estoque.getLote() != null && !estoque.getLote().isBlank()) {
-            detalhe.append("Lote: ").append(estoque.getLote()).append("  |  ");
-        }
-        if (estoque.getDataValidade() != null) {
-            detalhe.append("Data exata de vencimento: ").append(estoque.getDataValidade().format(FORMATO_DATA));
-        }
-        if (estoque.getQuantidade() != null) {
-            detalhe.append("  |  Qtd disponível: ").append(estoque.getQuantidade());
-        }
-
-        Label labelDetalhe = new Label(detalhe.toString());
-        labelDetalhe.getStyleClass().add("alerta-mes-detalhe");
-
-        item.getChildren().addAll(headerItem, labelDetalhe);
-        return item;
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasEstoqueBaixoContainer,
+                alertasEstoqueBaixoLista,
+                alertasEstoqueBaixoBadge,
+                itensBaixos,
+                alerta -> AlertaVencimentoCardHelper.criarItemAlertaEstoqueBaixo(
+                        alerta,
+                        podeAjustar ? this::abrirAjusteLimiteAlerta : null
+                )
+        );
     }
 
-    private VBox criarItemAlerta60Dias(Estoque estoque) {
-        VBox item = new VBox(2);
-        item.getStyleClass().add("alerta-vencimento-item");
-
-        String nomeMed = estoque.getPrincipioAtivo() != null
-                ? estoque.getPrincipioAtivo()
-                : "Medicamento #" + estoque.getId();
-        if (estoque.getDose() != null && !estoque.getDose().isBlank()) {
-            nomeMed += " " + estoque.getDose();
+    private void abrirAjusteLimiteAlerta(AlertaEstoqueBaixo alerta) {
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
+        if (LimiteEstoqueDialogHelper.abrirDialogoLimiteMedicamento(
+                alertaEstoqueBaixoService,
+                usuario,
+                alerta.medicamento(),
+                alerta.quantidadeAtual())) {
+            carregarAlertas();
+            carregarComboMedicamentos();
         }
-        Label labelMed = new Label(nomeMed);
-        labelMed.getStyleClass().add("alerta-vencimento-medicamento");
+    }
 
-        StringBuilder detalhe = new StringBuilder();
-        if (estoque.getLote() != null && !estoque.getLote().isBlank()) {
-            detalhe.append("Lote: ").append(estoque.getLote()).append("  |  ");
+    private void abrirRemocaoParaDescarte(Estoque estoque) {
+        try {
+            Stage stage = obterStage();
+            if (stage != null && estoque != null && estoque.getMedicamento() != null) {
+                viewManager.mostrarRemoverMedicamento(stage, estoque.getMedicamento());
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            mostrarErro("Não foi possível abrir a remoção de medicamentos.");
         }
-        if (estoque.getDataValidade() != null) {
-            detalhe.append("Vence em: ").append(estoque.getDataValidade().format(FORMATO_DATA));
-        }
-        if (estoque.getQuantidade() != null) {
-            detalhe.append("  |  Qtd disponivel: ").append(estoque.getQuantidade());
-        }
-
-        Label labelDetalhe = new Label(detalhe.toString());
-        labelDetalhe.getStyleClass().add("alerta-vencimento-detalhe");
-
-        item.getChildren().addAll(labelMed, labelDetalhe);
-        return item;
     }
 
     private void carregarComboMedicamentos() {
@@ -351,7 +341,7 @@ public class MovimentacaoViewController {
     }
 
     private void aplicarConverterEstoque() {
-        medicamentoComboBox.setConverter(new StringConverter<>() {
+        StringConverter<Estoque> converter = new StringConverter<>() {
             @Override
             public String toString(Estoque estoque) {
                 if (estoque == null) {
@@ -374,12 +364,15 @@ public class MovimentacaoViewController {
 
                 if (estoque.getDataValidade() != null) {
                     sb.append(" | Val: ").append(
-                            estoque.getDataValidade().format(
-                                    java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+                            estoque.getDataValidade().format(FORMATO_DATA));
                 }
 
                 if (estoque.getQuantidade() != null) {
                     sb.append(" (Saldo: ").append(estoque.getQuantidade()).append(")");
+                }
+
+                if (estoque.isVencido()) {
+                    sb.append(" [VENCIDO]");
                 }
 
                 return sb.toString();
@@ -388,6 +381,25 @@ public class MovimentacaoViewController {
             @Override
             public Estoque fromString(String string) {
                 return null;
+            }
+        };
+
+        medicamentoComboBox.setConverter(converter);
+        medicamentoComboBox.setCellFactory(listView -> new ListCell<>() {
+            @Override
+            protected void updateItem(Estoque item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setStyle("");
+                } else {
+                    setText(converter.toString(item));
+                    if (item.isVencido()) {
+                        setStyle("-fx-text-fill: #B91C1C; -fx-font-weight: bold;");
+                    } else {
+                        setStyle("");
+                    }
+                }
             }
         });
     }
@@ -406,6 +418,13 @@ public class MovimentacaoViewController {
         }
 
         Integer estoqueId = obterEstoqueId();
+
+        if (medicamentoComboBox != null && medicamentoComboBox.getValue() != null
+                && medicamentoComboBox.getValue().isVencido()) {
+            mostrarErro(
+                    "Não é possível registrar a saída de medicamento VENCIDO. Realize o descarte ou ação corretiva.");
+            return;
+        }
 
         Integer quantidade = obterQuantidade();
 
@@ -438,6 +457,9 @@ public class MovimentacaoViewController {
 
             limparCampos();
             carregarComboMedicamentos();
+            if (isCoordenadorOuFarmaceutico(usuario)) {
+                carregarAlertas();
+            }
 
         } catch (Exception e) {
 
@@ -496,6 +518,9 @@ public class MovimentacaoViewController {
 
             limparCampos();
             carregarComboMedicamentos();
+            if (isCoordenadorOuFarmaceutico(usuario)) {
+                carregarAlertas();
+            }
 
         } catch (Exception e) {
 

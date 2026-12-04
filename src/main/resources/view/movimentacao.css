@@ -541,6 +541,34 @@
     -fx-alignment: CENTER;
 }
 
+.pill-status-vencido {
+    -fx-background-color: #DC2626;
+    -fx-text-fill: #FFFFFF;
+    -fx-background-radius: 12px;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 3px 12px;
+    -fx-alignment: CENTER;
+}
+
+.table-row-cell.row-vencido,
+.table-row-cell.row-vencido:odd {
+    -fx-background-color: #FEF2F2;
+}
+
+.table-row-cell.row-vencido:hover {
+    -fx-background-color: #FEE2E2;
+}
+
+.table-row-cell.row-vencido:selected {
+    -fx-background-color: #FECACA;
+}
+
+.validade-vencida-cell {
+    -fx-text-fill: #B91C1C;
+    -fx-font-weight: bold;
+}
+
 .action-remover-link {
     -fx-background-color: transparent;
     -fx-text-fill: #EF4444;
@@ -553,6 +581,51 @@
 .action-remover-link:hover {
     -fx-text-fill: #DC2626;
     -fx-underline: true;
+}
+
+.action-limite-link {
+    -fx-background-color: transparent;
+    -fx-text-fill: #1D4ED8;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-padding: 4px 8px;
+}
+
+.action-limite-link:hover {
+    -fx-text-fill: #1E40AF;
+    -fx-underline: true;
+}
+
+.btn-configurar-limite {
+    -fx-background-color: #FFFFFF;
+    -fx-text-fill: #1E293B;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 10px;
+    -fx-border-color: #CBD5E1;
+    -fx-border-width: 1px;
+    -fx-border-radius: 10px;
+    -fx-cursor: hand;
+    -fx-padding: 10px 18px;
+}
+
+.btn-configurar-limite:hover {
+    -fx-background-color: #F1F5F9;
+    -fx-border-color: #94A3B8;
+}
+
+.table-row-cell.row-estoque-baixo,
+.table-row-cell.row-estoque-baixo:odd {
+    -fx-background-color: #FFFBEB;
+}
+
+.table-row-cell.row-estoque-baixo:hover {
+    -fx-background-color: #FEF3C7;
+}
+
+.table-row-cell.row-estoque-baixo:selected {
+    -fx-background-color: #FDE68A;
 }
 
 .badge-atualizado-agora {
@@ -742,4 +815,150 @@
     -fx-font-weight: bold;
     -fx-background-radius: 20px;
     -fx-padding: 2px 10px;
+}
+
+
+/* ==========================================================================
+   ALERTA MÁXIMO: MEDICAMENTOS VENCIDOS
+   ========================================================================== */
+
+.alerta-vencido-container {
+    -fx-background-color: #FEE2E2;
+    -fx-border-color: #B91C1C;
+    -fx-border-width: 0 0 0 5px;
+    -fx-border-radius: 0 8px 8px 0;
+    -fx-background-radius: 0 8px 8px 0;
+    -fx-padding: 14px 18px;
+    -fx-effect: dropshadow(three-pass-box, rgba(185, 28, 28, 0.22), 8, 0, 0, 2);
+}
+
+.alerta-vencido-titulo {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #7F1D1D;
+}
+
+.alerta-vencido-item {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #FCA5A5;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 8px 12px;
+}
+
+.alerta-vencido-medicamento {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #991B1B;
+}
+
+.alerta-vencido-detalhe {
+    -fx-font-size: 12px;
+    -fx-text-fill: #7F1D1D;
+}
+
+.alerta-vencido-tag {
+    -fx-background-color: #B91C1C;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4px;
+    -fx-padding: 2px 8px;
+}
+
+.alerta-vencido-badge {
+    -fx-background-color: #B91C1C;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 20px;
+    -fx-padding: 2px 10px;
+}
+
+.alerta-vencido-btn {
+    -fx-background-color: #B91C1C;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6px;
+    -fx-padding: 5px 12px;
+    -fx-cursor: hand;
+}
+
+.alerta-vencido-btn:hover {
+    -fx-background-color: #991B1B;
+}
+
+
+/* ==========================================================================
+   ALERTAS DE ESTOQUE BAIXO
+   ========================================================================== */
+
+.alerta-estoque-baixo-container {
+    -fx-background-color: #FFFBEB;
+    -fx-border-color: #D97706;
+    -fx-border-width: 0 0 0 5px;
+    -fx-border-radius: 0 8px 8px 0;
+    -fx-background-radius: 0 8px 8px 0;
+    -fx-padding: 14px 18px;
+    -fx-effect: dropshadow(three-pass-box, rgba(217, 119, 6, 0.16), 6, 0, 0, 2);
+}
+
+.alerta-estoque-baixo-titulo {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #92400E;
+}
+
+.alerta-estoque-baixo-item {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #FDE68A;
+    -fx-border-width: 1px;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
+    -fx-padding: 8px 12px;
+}
+
+.alerta-estoque-baixo-medicamento {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #78350F;
+}
+
+.alerta-estoque-baixo-detalhe {
+    -fx-font-size: 12px;
+    -fx-text-fill: #92400E;
+}
+
+.alerta-estoque-baixo-tag {
+    -fx-background-color: #D97706;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 4px;
+    -fx-padding: 2px 8px;
+}
+
+.alerta-estoque-baixo-badge {
+    -fx-background-color: #D97706;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 20px;
+    -fx-padding: 2px 10px;
+}
+
+.alerta-estoque-baixo-btn {
+    -fx-background-color: #D97706;
+    -fx-text-fill: #FFFFFF;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 6px;
+    -fx-padding: 5px 12px;
+    -fx-cursor: hand;
+}
+
+.alerta-estoque-baixo-btn:hover {
+    -fx-background-color: #B45309;
 }

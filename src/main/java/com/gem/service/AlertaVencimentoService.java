@@ -14,6 +14,7 @@ import com.gem.reps.EstoqueRepository;
  * Serviço responsável por identificar lotes de medicamentos com alertas de validade:
  * 1. Lotes que vencem exatamente em 60 dias a partir da data de referência.
  * 2. Lotes no mês atual de vencimento (mesmo mês e mesmo ano da data de referência).
+ * 3. Lotes já vencidos (data de validade anterior à data de referência).
  *
  * A verificação é realizada automaticamente uma vez ao dia (meia-noite),
  * usando @Scheduled do Spring Boot.
@@ -81,6 +82,45 @@ public class AlertaVencimentoService {
     }
 
     /**
+     * Retorna os lotes ativos com saldo cuja data de validade já passou
+     * (estritamente anterior à data de referência).
+     *
+     * @param dataReferencia data base para comparação (normalmente LocalDate.now())
+     */
+    @Transactional(readOnly = true)
+    public List<Estoque> buscarLotesVencidos(LocalDate dataReferencia) {
+        if (dataReferencia == null) {
+            throw new IllegalArgumentException("Data de referência não pode ser nula.");
+        }
+        return estoqueRepository.findVencidos(dataReferencia);
+    }
+
+    /**
+     * Conveniência: usa a data atual como referência para lotes já vencidos.
+     */
+    @Transactional(readOnly = true)
+    public List<Estoque> buscarLotesVencidos() {
+        return buscarLotesVencidos(LocalDate.now());
+    }
+
+    /**
+     * Indica se o lote informado já está vencido em relação à data de referência.
+     */
+    public boolean estaVencido(Estoque estoque, LocalDate dataReferencia) {
+        if (dataReferencia == null) {
+            throw new IllegalArgumentException("Data de referência não pode ser nula.");
+        }
+        return estoque != null && estoque.isVencido(dataReferencia);
+    }
+
+    /**
+     * Conveniência: verifica se o lote está vencido na data atual.
+     */
+    public boolean estaVencido(Estoque estoque) {
+        return estaVencido(estoque, LocalDate.now());
+    }
+
+    /**
      * Verificação diária agendada (executa todo dia à meia-noite).
      * Em uma arquitetura desktop, este método garante que os alertas
      * sejam renovados automaticamente caso a aplicação permaneça aberta por
@@ -88,6 +128,7 @@ public class AlertaVencimentoService {
      */
     @Scheduled(cron = "0 0 0 * * *")
     public void verificarVencimentosDiariamente() {
+        buscarLotesVencidos();
         buscarLotesVencimentoNoMes();
         buscarLotesProximosDoVencimento();
     }

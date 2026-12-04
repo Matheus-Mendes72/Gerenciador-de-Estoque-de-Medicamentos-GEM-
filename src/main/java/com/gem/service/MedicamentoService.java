@@ -90,6 +90,10 @@ public class MedicamentoService {
             throw new IllegalArgumentException("Laboratório é obrigatório.");
         }
 
+        if (medicamento.getEstoqueMinimo() != null && medicamento.getEstoqueMinimo() < 0) {
+            throw new IllegalArgumentException("Limite de estoque baixo não pode ser negativo.");
+        }
+
         if (estoque == null) {
             throw new IllegalArgumentException("Dados de estoque inicial não informados.");
         }

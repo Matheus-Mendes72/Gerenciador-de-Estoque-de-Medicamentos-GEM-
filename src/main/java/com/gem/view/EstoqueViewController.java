@@ -7,6 +7,8 @@ import com.gem.model.TipoMed;
 import com.gem.model.Usuario;
 import com.gem.reps.EstoqueRepository;
 import com.gem.security.SessaoUsuario;
+import com.gem.service.AlertaEstoqueBaixoService;
+import com.gem.service.AlertaEstoqueBaixoService.AlertaEstoqueBaixo;
 import com.gem.service.EstoqueService;
 
 import javafx.beans.property.SimpleObjectProperty;
@@ -22,9 +24,11 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import org.springframework.stereotype.Component;
@@ -70,6 +74,36 @@ public class EstoqueViewController {
     private Button btnLimparFiltros;
 
     @FXML
+    private CheckBox checkApenasVencidos;
+
+    @FXML
+    private CheckBox checkApenasEstoqueBaixo;
+
+    @FXML
+    private VBox alertaVencidosBanner;
+
+    @FXML
+    private Label alertaVencidosBadge;
+
+    @FXML
+    private Label alertaVencidosResumoLabel;
+
+    @FXML
+    private Button btnVerVencidos;
+
+    @FXML
+    private VBox alertaEstoqueBaixoBanner;
+
+    @FXML
+    private Label alertaEstoqueBaixoBadge;
+
+    @FXML
+    private Label alertaEstoqueBaixoResumoLabel;
+
+    @FXML
+    private Button btnVerEstoqueBaixo;
+
+    @FXML
     private TableView<Estoque> estoqueTable;
 
     @FXML
@@ -80,6 +114,9 @@ public class EstoqueViewController {
 
     @FXML
     private TableColumn<Estoque, String> estoqueColumn;
+
+    @FXML
+    private TableColumn<Estoque, String> limiteColumn;
 
     @FXML
     private TableColumn<Estoque, String> loteColumn;
@@ -94,6 +131,9 @@ public class EstoqueViewController {
     private TableColumn<Estoque, Estoque> acoesColumn;
 
     @FXML
+    private Button btnConfigurarLimitePadrao;
+
+    @FXML
     private Button btnCadastrarMedicamento;
 
     @FXML
@@ -101,6 +141,7 @@ public class EstoqueViewController {
 
     private final EstoqueRepository estoqueRepository;
     private final EstoqueService estoqueService;
+    private final AlertaEstoqueBaixoService alertaEstoqueBaixoService;
     private final SessaoUsuario sessaoUsuario;
     private final ViewManager viewManager;
 
@@ -114,10 +155,12 @@ public class EstoqueViewController {
     public EstoqueViewController(
             EstoqueRepository estoqueRepository,
             EstoqueService estoqueService,
+            AlertaEstoqueBaixoService alertaEstoqueBaixoService,
             SessaoUsuario sessaoUsuario,
             ViewManager viewManager) {
         this.estoqueRepository = estoqueRepository;
         this.estoqueService = estoqueService;
+        this.alertaEstoqueBaixoService = alertaEstoqueBaixoService;
         this.sessaoUsuario = sessaoUsuario;
         this.viewManager = viewManager;
     }
@@ -168,8 +211,13 @@ public class EstoqueViewController {
             sidebarAvatarLabel.setText(obterIniciais(cargo));
         }
 
-        // Se o usuário não for Coordenador, oculta ações de cadastro, remoção e histórico
+        // Se o usuário não for Coordenador, oculta ações de cadastro, configuração de limite, remoção e histórico
         boolean isCoordenador = cargoEnum == CargoProfissional.COORDENADOR;
+
+        if (btnConfigurarLimitePadrao != null) {
+            btnConfigurarLimitePadrao.setVisible(isCoordenador);
+            btnConfigurarLimitePadrao.setManaged(isCoordenador);
+        }
 
         if (btnCadastrarMedicamento != null) {
             btnCadastrarMedicamento.setVisible(isCoordenador);
@@ -209,6 +257,16 @@ public class EstoqueViewController {
             return new SimpleStringProperty(qtd + " un.");
         });
 
+        // Coluna Limite Mínimo Configurado
+        if (limiteColumn != null) {
+            limiteColumn.setCellValueFactory(cellData -> {
+                Estoque e = cellData.getValue();
+                int limite = alertaEstoqueBaixoService.obterLimiteEfetivo(e);
+                boolean personalizado = e.getMedicamento() != null && e.getMedicamento().getEstoqueMinimo() != null;
+                return new SimpleStringProperty(limite + " un." + (personalizado ? "" : " (padrão)"));
+            });
+        }
+
         // Coluna Lote
         loteColumn.setCellValueFactory(cellData -> {
             Estoque e = cellData.getValue();
@@ -218,11 +276,28 @@ public class EstoqueViewController {
             return new SimpleStringProperty(lote);
         });
 
-        // Coluna Validade (US-18)
+        // Coluna Validade (US-18 + destaque de vencido)
         if (validadeColumn != null) {
             validadeColumn.setCellValueFactory(cellData -> {
                 LocalDate validade = cellData.getValue().getDataValidade();
                 return new SimpleStringProperty(validade != null ? validade.format(FORMATO_DATA) : "—");
+            });
+            validadeColumn.setCellFactory(col -> new TableCell<>() {
+                @Override
+                protected void updateItem(String item, boolean empty) {
+                    super.updateItem(item, empty);
+                    getStyleClass().remove("validade-vencida-cell");
+
+                    Estoque estoque = getTableRow() != null ? getTableRow().getItem() : null;
+                    if (empty || estoque == null) {
+                        setText(null);
+                    } else if (estoque.isVencido()) {
+                        setText((item != null ? item : "—") + " (VENCIDO)");
+                        getStyleClass().add("validade-vencida-cell");
+                    } else {
+                        setText(item);
+                    }
+                }
             });
         }
 
@@ -237,16 +312,21 @@ public class EstoqueViewController {
                     setText(null);
                 } else {
                     int qtd = item.getQuantidade() != null ? item.getQuantidade() : 0;
+                    int limite = alertaEstoqueBaixoService.obterLimiteEfetivo(item);
+                    boolean baixo = alertaEstoqueBaixoService.estaEmEstoqueBaixo(item, listaEstoque);
                     Label pill = new Label();
-                    if (qtd > 50) {
+                    if (item.isVencido()) {
+                        pill.setText("VENCIDO");
+                        pill.getStyleClass().add("pill-status-vencido");
+                    } else if (baixo) {
+                        pill.setText("Estoque Baixo");
+                        pill.getStyleClass().add("pill-status-baixo");
+                    } else if (qtd > Math.max(50, limite)) {
                         pill.setText("Normal");
                         pill.getStyleClass().add("pill-status-normal");
-                    } else if (qtd >= 20) {
+                    } else {
                         pill.setText("Atenção");
                         pill.getStyleClass().add("pill-status-atencao");
-                    } else {
-                        pill.setText("Baixo");
-                        pill.getStyleClass().add("pill-status-baixo");
                     }
 
                     HBox container = new HBox(pill);
@@ -257,13 +337,36 @@ public class EstoqueViewController {
             }
         });
 
-        // Coluna Ações: botão Remover (envia o medicamento da linha para a tela de remoção)
+        // Destaque visual em vermelho (vencido) ou âmbar (estoque baixo) na linha inteira
+        estoqueTable.setRowFactory(tv -> new TableRow<>() {
+            @Override
+            protected void updateItem(Estoque item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().removeAll("row-vencido", "row-estoque-baixo");
+                if (!empty && item != null) {
+                    if (item.isVencido()) {
+                        getStyleClass().add("row-vencido");
+                    } else if (alertaEstoqueBaixoService.estaEmEstoqueBaixo(item, listaEstoque)) {
+                        getStyleClass().add("row-estoque-baixo");
+                    }
+                }
+            }
+        });
+
+        // Coluna Ações: Ajuste de limite e Remoção (somente Coordenador)
         acoesColumn.setCellValueFactory(cellData -> new SimpleObjectProperty<>(cellData.getValue()));
         acoesColumn.setCellFactory(col -> new TableCell<>() {
 
+            private final Button btnLimite = new Button("Limite");
             private final Button btnRemover = new Button("Remover");
 
             {
+                btnLimite.getStyleClass().add("action-limite-link");
+                btnLimite.setOnAction(event -> {
+                    Estoque item = getItem();
+                    abrirAjusteLimiteMedicamento(item);
+                });
+
                 btnRemover.getStyleClass().add("action-remover-link");
                 btnRemover.setOnAction(event -> {
                     Estoque item = getItem();
@@ -277,7 +380,9 @@ public class EstoqueViewController {
                 if (empty || item == null) {
                     setGraphic(null);
                 } else {
-                    HBox box = new HBox(btnRemover);
+                    btnLimite.setVisible(item.getMedicamento() != null);
+                    btnLimite.setManaged(item.getMedicamento() != null);
+                    HBox box = new HBox(6, btnLimite, btnRemover);
                     box.setAlignment(Pos.CENTER);
                     setGraphic(box);
                 }
@@ -311,6 +416,20 @@ public class EstoqueViewController {
             checkboxesClasse.add(checkBox);
             filtroClasseBox.getChildren().add(checkBox);
         }
+
+        if (checkApenasVencidos != null) {
+            checkApenasVencidos.selectedProperty().addListener((observable, anterior, marcado) -> {
+                atualizarTextoBotaoVencidos(marcado);
+                aplicarFiltros();
+            });
+        }
+
+        if (checkApenasEstoqueBaixo != null) {
+            checkApenasEstoqueBaixo.selectedProperty().addListener((observable, anterior, marcado) -> {
+                atualizarTextoBotaoEstoqueBaixo(marcado);
+                aplicarFiltros();
+            });
+        }
     }
 
     private void carregarDados() {
@@ -321,11 +440,121 @@ public class EstoqueViewController {
             listaFiltrada = new FilteredList<>(listaEstoque, p -> true);
             estoqueTable.setItems(listaFiltrada);
 
+            atualizarAlertaVencidos(itens);
+            atualizarAlertaEstoqueBaixo();
             aplicarFiltros();
 
         } catch (Exception e) {
             e.printStackTrace();
             mostrarErro("Não foi possível carregar os dados de estoque.");
+        }
+    }
+
+    private void atualizarAlertaEstoqueBaixo() {
+        if (alertaEstoqueBaixoBanner == null) {
+            return;
+        }
+
+        List<AlertaEstoqueBaixo> alertas = alertaEstoqueBaixoService.buscarMedicamentosComEstoqueBaixo();
+        if (alertas.isEmpty()) {
+            alertaEstoqueBaixoBanner.setVisible(false);
+            alertaEstoqueBaixoBanner.setManaged(false);
+            return;
+        }
+
+        if (alertaEstoqueBaixoBadge != null) {
+            int total = alertas.size();
+            alertaEstoqueBaixoBadge.setText(total + (total == 1 ? " medicamento" : " medicamentos"));
+        }
+
+        if (alertaEstoqueBaixoResumoLabel != null) {
+            String resumo = alertas.stream()
+                    .map(a -> a.nomeMedicamento() + " (" + a.quantidadeAtual() + " un. / mín. " + a.limiteMinimo() + ")")
+                    .collect(java.util.stream.Collectors.joining("  •  "));
+            alertaEstoqueBaixoResumoLabel.setText(resumo);
+        }
+
+        alertaEstoqueBaixoBanner.setVisible(true);
+        alertaEstoqueBaixoBanner.setManaged(true);
+    }
+
+    @FXML
+    public void alternarFiltroEstoqueBaixo() {
+        if (checkApenasEstoqueBaixo != null) {
+            checkApenasEstoqueBaixo.setSelected(!checkApenasEstoqueBaixo.isSelected());
+        }
+    }
+
+    private void atualizarTextoBotaoEstoqueBaixo(boolean apenasBaixo) {
+        if (btnVerEstoqueBaixo != null) {
+            btnVerEstoqueBaixo.setText(apenasBaixo ? "Mostrar todos" : "Ver estoque baixo");
+        }
+    }
+
+    @FXML
+    public void configurarLimitePadrao() {
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
+        if (LimiteEstoqueDialogHelper.abrirDialogoLimitePadrao(alertaEstoqueBaixoService, usuario)) {
+            carregarDados();
+            estoqueTable.refresh();
+        }
+    }
+
+    private void abrirAjusteLimiteMedicamento(Estoque item) {
+        if (item == null || item.getMedicamento() == null) {
+            return;
+        }
+        Usuario usuario = sessaoUsuario.getUsuarioAtual();
+        int qtdAtual = alertaEstoqueBaixoService.calcularQuantidadeUtilDoMedicamento(item, listaEstoque);
+        if (LimiteEstoqueDialogHelper.abrirDialogoLimiteMedicamento(
+                alertaEstoqueBaixoService,
+                usuario,
+                item.getMedicamento(),
+                qtdAtual)) {
+            carregarDados();
+            estoqueTable.refresh();
+        }
+    }
+
+    private void atualizarAlertaVencidos(List<Estoque> itens) {
+        if (alertaVencidosBanner == null) {
+            return;
+        }
+
+        long qtdVencidos = itens.stream()
+                .filter(e -> e.isVencido() && (e.getQuantidade() == null || e.getQuantidade() > 0))
+                .count();
+
+        if (qtdVencidos == 0) {
+            alertaVencidosBanner.setVisible(false);
+            alertaVencidosBanner.setManaged(false);
+            return;
+        }
+
+        if (alertaVencidosBadge != null) {
+            alertaVencidosBadge.setText(qtdVencidos + (qtdVencidos == 1 ? " vencido" : " vencidos"));
+        }
+
+        if (alertaVencidosResumoLabel != null) {
+            alertaVencidosResumoLabel.setText(
+                    "Há " + qtdVencidos + (qtdVencidos == 1 ? " lote com data de validade vencida" : " lotes com data de validade vencida")
+                    + " em estoque. A saída está bloqueada — realize o descarte ou ação corretiva.");
+        }
+
+        alertaVencidosBanner.setVisible(true);
+        alertaVencidosBanner.setManaged(true);
+    }
+
+    @FXML
+    public void alternarFiltroVencidos() {
+        if (checkApenasVencidos != null) {
+            checkApenasVencidos.setSelected(!checkApenasVencidos.isSelected());
+        }
+    }
+
+    private void atualizarTextoBotaoVencidos(boolean apenasVencidos) {
+        if (btnVerVencidos != null) {
+            btnVerVencidos.setText(apenasVencidos ? "Mostrar todos" : "Ver apenas vencidos");
         }
     }
 
@@ -347,10 +576,18 @@ public class EstoqueViewController {
 
         String termo = campoBusca != null ? campoBusca.getText() : "";
         Set<TipoMed> classes = EnumSet.copyOf(classesSelecionadas);
+        boolean apenasVencidos = checkApenasVencidos != null && checkApenasVencidos.isSelected();
+        boolean apenasEstoqueBaixo = checkApenasEstoqueBaixo != null && checkApenasEstoqueBaixo.isSelected();
 
-        listaFiltrada.setPredicate(estoque -> estoqueService.corresponde(estoque, termo, classes));
+        listaFiltrada.setPredicate(estoque ->
+                estoqueService.corresponde(estoque, termo, classes, apenasVencidos)
+                && (!apenasEstoqueBaixo || alertaEstoqueBaixoService.estaEmEstoqueBaixo(estoque, listaEstoque))
+        );
 
-        boolean filtrosAtivos = (termo != null && !termo.isBlank()) || !classes.isEmpty();
+        boolean filtrosAtivos = (termo != null && !termo.isBlank())
+                || !classes.isEmpty()
+                || apenasVencidos
+                || apenasEstoqueBaixo;
         placeholderLabel.setText(filtrosAtivos
                 ? "Nenhum resultado encontrado para os filtros aplicados."
                 : "Nenhum medicamento em estoque.");
@@ -364,6 +601,12 @@ public class EstoqueViewController {
             campoBusca.clear();
         }
         checkboxesClasse.forEach(checkBox -> checkBox.setSelected(false));
+        if (checkApenasVencidos != null) {
+            checkApenasVencidos.setSelected(false);
+        }
+        if (checkApenasEstoqueBaixo != null) {
+            checkApenasEstoqueBaixo.setSelected(false);
+        }
         aplicarFiltros();
     }
 

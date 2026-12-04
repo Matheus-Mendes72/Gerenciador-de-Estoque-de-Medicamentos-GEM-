@@ -81,4 +81,14 @@ class TecnicoPermissaoTest {
                 )
         );
     }
+
+    @Test
+    void deveBloquearConfiguracaoEstoqueMinimoParaTecnico() {
+        assertFalse(
+                permissaoService.possuiPermissao(
+                        tecnico,
+                        Permissao.CONFIGURAR_ESTOQUE_MINIMO
+                )
+        );
+    }
 }

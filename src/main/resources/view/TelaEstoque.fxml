@@ -2,6 +2,7 @@
 
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TableColumn?>
@@ -107,6 +108,10 @@
                                styleClass="search-field-input" HBox.hgrow="ALWAYS" prefHeight="40.0"/>
                 </HBox>
 
+                <Button fx:id="btnConfigurarLimitePadrao" text="⚙ Limite padrão"
+                        onAction="#configurarLimitePadrao" prefHeight="44.0"
+                        styleClass="btn-configurar-limite"/>
+
                 <Button fx:id="btnCadastrarMedicamento" text="+ Cadastrar medicamento"
                         onAction="#abrirCadastroMedicamento" prefHeight="44.0"
                         styleClass="btn-cadastrar-estoque"/>
@@ -117,11 +122,47 @@
 
                 <HBox fx:id="filtroClasseBox" spacing="18" alignment="CENTER_LEFT"/>
 
+                <CheckBox fx:id="checkApenasVencidos" text="Apenas vencidos"
+                          style="-fx-text-fill: #B91C1C; -fx-font-size: 13px; -fx-font-weight: bold;"/>
+
+                <CheckBox fx:id="checkApenasEstoqueBaixo" text="Estoque baixo"
+                          style="-fx-text-fill: #B45309; -fx-font-size: 13px; -fx-font-weight: bold;"/>
+
                 <Region HBox.hgrow="ALWAYS"/>
 
                 <Button fx:id="btnLimparFiltros" text="Limpar filtros" onAction="#limparFiltros"
                         prefHeight="34.0" styleClass="cancel-action-btn"/>
             </HBox>
+
+            <!-- Alerta de Medicamentos Vencidos no Painel de Estoque -->
+            <VBox fx:id="alertaVencidosBanner" styleClass="alerta-vencido-container" spacing="6"
+                  managed="false" visible="false">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="⛔  Medicamentos VENCIDOS identificados em estoque" styleClass="alerta-vencido-titulo"/>
+                    <Label fx:id="alertaVencidosBadge" text="0 vencidos" styleClass="alerta-vencido-badge"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="btnVerVencidos" text="Ver apenas vencidos" onAction="#alternarFiltroVencidos"
+                            styleClass="alerta-vencido-btn"/>
+                </HBox>
+                <Label fx:id="alertaVencidosResumoLabel"
+                       text="Lotes com data de validade vencida possuem saída bloqueada. Realize o descarte ou ação corretiva."
+                       styleClass="alerta-vencido-detalhe" wrapText="true"/>
+            </VBox>
+
+            <!-- Alerta de Medicamentos com Estoque Baixo no Painel de Estoque -->
+            <VBox fx:id="alertaEstoqueBaixoBanner" styleClass="alerta-estoque-baixo-container" spacing="6"
+                  managed="false" visible="false">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="📉  Medicamentos com ESTOQUE BAIXO" styleClass="alerta-estoque-baixo-titulo"/>
+                    <Label fx:id="alertaEstoqueBaixoBadge" text="0 itens" styleClass="alerta-estoque-baixo-badge"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="btnVerEstoqueBaixo" text="Ver estoque baixo" onAction="#alternarFiltroEstoqueBaixo"
+                            styleClass="alerta-estoque-baixo-btn"/>
+                </HBox>
+                <Label fx:id="alertaEstoqueBaixoResumoLabel"
+                       text="Há medicamentos abaixo do limite mínimo configurado."
+                       styleClass="alerta-estoque-baixo-detalhe" wrapText="true"/>
+            </VBox>
 
             <VBox styleClass="form-card" spacing="16" VBox.vgrow="ALWAYS">
 
@@ -141,13 +182,14 @@
                            style="-fx-background-color: transparent; -fx-border-color: transparent;">
 
                     <columns>
-                        <TableColumn fx:id="medicamentoColumn" text="MEDICAMENTO" prefWidth="280.0"/>
-                        <TableColumn fx:id="categoriaColumn" text="CATEGORIA" prefWidth="150.0"/>
-                        <TableColumn fx:id="estoqueColumn" text="ESTOQUE" prefWidth="120.0"/>
-                        <TableColumn fx:id="loteColumn" text="LOTE" prefWidth="160.0"/>
+                        <TableColumn fx:id="medicamentoColumn" text="MEDICAMENTO" prefWidth="250.0"/>
+                        <TableColumn fx:id="categoriaColumn" text="CATEGORIA" prefWidth="130.0"/>
+                        <TableColumn fx:id="estoqueColumn" text="ESTOQUE" prefWidth="105.0"/>
+                        <TableColumn fx:id="limiteColumn" text="LIMITE MÍN." prefWidth="110.0"/>
+                        <TableColumn fx:id="loteColumn" text="LOTE" prefWidth="140.0"/>
                         <TableColumn fx:id="validadeColumn" text="VALIDADE" prefWidth="130.0"/>
-                        <TableColumn fx:id="statusColumn" text="STATUS" prefWidth="120.0"/>
-                        <TableColumn fx:id="acoesColumn" text="AÇÕES" prefWidth="120.0"/>
+                        <TableColumn fx:id="statusColumn" text="STATUS" prefWidth="130.0"/>
+                        <TableColumn fx:id="acoesColumn" text="AÇÕES" prefWidth="165.0"/>
                     </columns>
 
                     <columnResizePolicy>

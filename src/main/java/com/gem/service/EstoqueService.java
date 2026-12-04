@@ -101,7 +101,15 @@ public class EstoqueService {
      * @param classes classes terapêuticas selecionadas; vazio ou null = todas
      */
     public boolean corresponde(Estoque estoque, String termo, Set<TipoMed> classes) {
+        return corresponde(estoque, termo, classes, false);
+    }
+
+    public boolean corresponde(Estoque estoque, String termo, Set<TipoMed> classes, boolean apenasVencidos) {
         if (estoque == null) {
+            return false;
+        }
+
+        if (apenasVencidos && !estoque.isVencido()) {
             return false;
         }
 
@@ -109,8 +117,12 @@ public class EstoqueService {
     }
 
     public List<Estoque> filtrar(List<Estoque> itens, String termo, Set<TipoMed> classes) {
+        return filtrar(itens, termo, classes, false);
+    }
+
+    public List<Estoque> filtrar(List<Estoque> itens, String termo, Set<TipoMed> classes, boolean apenasVencidos) {
         return itens.stream()
-                .filter(estoque -> corresponde(estoque, termo, classes))
+                .filter(estoque -> corresponde(estoque, termo, classes, apenasVencidos))
                 .toList();
     }
 
