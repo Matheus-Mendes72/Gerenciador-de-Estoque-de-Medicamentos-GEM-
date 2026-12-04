@@ -42,6 +42,21 @@ public class Estoque {
 
     public void setDataValidade(LocalDate dataValidade) { this.dataValidade = dataValidade; }
 
+    /** Verifica se o lote já está vencido na data atual (data de validade anterior a hoje). */
+    @Transient
+    public boolean isVencido() {
+        return isVencido(LocalDate.now());
+    }
+
+    /** Verifica se a data de validade já passou em relação à data de referência informada. */
+    @Transient
+    public boolean isVencido(LocalDate dataReferencia) {
+        if (this.dataValidade == null || dataReferencia == null) {
+            return false;
+        }
+        return this.dataValidade.isBefore(dataReferencia);
+    }
+
     public Estoque() {
     }
 

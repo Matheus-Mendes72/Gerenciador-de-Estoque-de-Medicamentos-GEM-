@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -142,5 +143,29 @@ class EstoqueServiceTest {
     @DisplayName("Item nulo nunca corresponde")
     void naoDeveCorresponder_QuandoEstoqueNulo() {
         assertFalse(service.corresponde(null, "", Set.of()));
+    }
+
+    @Test
+    @DisplayName("Filtro de vencidos deve exibir apenas medicamentos cuja validade já passou")
+    void deveFiltrarApenasVencidos() {
+        dipirona.setDataValidade(LocalDate.now().minusDays(1));
+        amoxicilina.setDataValidade(LocalDate.now());
+        clonazepam.setDataValidade(LocalDate.now().plusDays(30));
+
+        List<Estoque> vencidos = service.filtrar(todos, "", Set.of(), true);
+
+        assertEquals(List.of(dipirona), vencidos);
+    }
+
+    @Test
+    @DisplayName("Filtro de vencidos combinado com busca e classe exige todos os critérios")
+    void deveCombinarFiltroDeVencidosComBuscaEClasse() {
+        dipirona.setDataValidade(LocalDate.now().minusDays(10));
+        clonazepam.setDataValidade(LocalDate.now().minusDays(5));
+
+        List<Estoque> resultado = service.filtrar(
+                todos, "clonazepam", EnumSet.of(TipoMed.CONTROLADO), true);
+
+        assertEquals(List.of(clonazepam), resultado);
     }
 }

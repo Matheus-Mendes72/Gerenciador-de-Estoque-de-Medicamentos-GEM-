@@ -1,6 +1,7 @@
 package com.gem.service;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +56,8 @@ public class MovimentacaoService {
 
         Estoque estoque = buscarEstoquePorPrincipioAtivo(dto.getPrincipioAtivo());
 
+        validarMedicamentoNaoVencido(estoque);
+
         if (estoque.getQuantidade() < dto.getQuantidade()) {
             throw new IllegalArgumentException(
                     "Quantidade disponível insuficiente em estoque. Disponível: " + estoque.getQuantidade()
@@ -97,6 +100,8 @@ public class MovimentacaoService {
         );
 
         Estoque estoque = buscarEstoque(estoqueId);
+
+        validarMedicamentoNaoVencido(estoque);
 
         validarQuantidade(quantidade);
 
@@ -200,6 +205,22 @@ public class MovimentacaoService {
         if (quantidade == null || quantidade <= 0) {
             throw new IllegalArgumentException(
                     "A quantidade deve ser maior que zero."
+            );
+        }
+    }
+
+    private void validarMedicamentoNaoVencido(Estoque estoque) {
+        if (estoque != null && estoque.isVencido()) {
+            String validade = estoque.getDataValidade() != null
+                    ? estoque.getDataValidade().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    : "";
+            String lote = estoque.getLote() != null && !estoque.getLote().isBlank()
+                    ? " (Lote: " + estoque.getLote() + ")"
+                    : "";
+            throw new IllegalStateException(
+                    "Não é possível registrar a saída de medicamento VENCIDO"
+                    + lote
+                    + (validade.isEmpty() ? "." : " — validade: " + validade + ".")
             );
         }
     }

@@ -206,8 +206,9 @@
                             GridPane.columnIndex="1"
                             GridPane.rowIndex="5"/>
 
-                        <!-- Linha 4: Validade do Lote -->
-                        <Label text="VALIDADE DO LOTE" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="6" GridPane.columnSpan="2"/>
+                        <!-- Linha 4: Validade do Lote e Limite de Estoque Baixo -->
+                        <Label text="VALIDADE DO LOTE" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="6"/>
+                        <Label text="LIMITE DE ESTOQUE BAIXO (OPCIONAL)" styleClass="field-label" GridPane.columnIndex="1" GridPane.rowIndex="6"/>
 
                         <DatePicker
                             fx:id="campoDataValidade"
@@ -216,8 +217,15 @@
                             promptText="dd/mm/aaaa"
                             styleClass="text-input-field"
                             GridPane.columnIndex="0"
-                            GridPane.rowIndex="7"
-                            GridPane.columnSpan="2"/>
+                            GridPane.rowIndex="7"/>
+
+                        <TextField
+                            fx:id="campoEstoqueMinimo"
+                            prefHeight="40.0"
+                            promptText="Padrão: 20 un."
+                            styleClass="text-input-field"
+                            GridPane.columnIndex="1"
+                            GridPane.rowIndex="7"/>
 
                         <!-- Linha 5: Responsável pelo Cadastro -->
                         <Label text="RESPONSÁVEL PELO REGISTRO" styleClass="field-label" GridPane.columnIndex="0" GridPane.rowIndex="8" GridPane.columnSpan="2"/>

@@ -57,6 +57,9 @@ public class CadastroMedicamentoController {
     private DatePicker campoDataValidade;
 
     @FXML
+    private TextField campoEstoqueMinimo;
+
+    @FXML
     private TextField campoResponsavel;
 
     @FXML
@@ -141,6 +144,29 @@ public class CadastroMedicamentoController {
         medicamento.setLaboratorio(campoLaboratorio.getText().trim());
         medicamento.setAtivo(true);
 
+        if (campoEstoqueMinimo != null && campoEstoqueMinimo.getText() != null
+                && !campoEstoqueMinimo.getText().isBlank()) {
+            try {
+                int estoqueMinimo = Integer.parseInt(campoEstoqueMinimo.getText().trim());
+                if (estoqueMinimo < 0) {
+                    mostrarAlerta(
+                            Alert.AlertType.WARNING,
+                            "Limite inválido",
+                            "O limite de estoque baixo não pode ser negativo."
+                    );
+                    return;
+                }
+                medicamento.setEstoqueMinimo(estoqueMinimo);
+            } catch (NumberFormatException e) {
+                mostrarAlerta(
+                        Alert.AlertType.WARNING,
+                        "Limite inválido",
+                        "Informe o limite de estoque baixo usando números inteiros."
+                );
+                return;
+            }
+        }
+
         // 4. Criar o objeto Estoque inicial com lote e validade
         Estoque estoque = new Estoque();
         estoque.setLote(campoLote.getText().trim());
@@ -194,6 +220,7 @@ public class CadastroMedicamentoController {
         if (campoQuantidade != null) campoQuantidade.clear();
         if (campoLote != null) campoLote.clear();
         if (campoDataValidade != null) campoDataValidade.setValue(null);
+        if (campoEstoqueMinimo != null) campoEstoqueMinimo.clear();
     }
 
     @FXML

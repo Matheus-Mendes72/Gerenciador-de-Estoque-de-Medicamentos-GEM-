@@ -29,6 +29,9 @@ public class Medicamento {
     @Column(name = "laboratorio", length = 100)
     private String laboratorio;
 
+    @Column(name = "estoque_minimo")
+    private Integer estoqueMinimo;
+
     public Medicamento() {
     }
 
@@ -56,6 +59,10 @@ public class Medicamento {
         return laboratorio;
     }
 
+    public Integer getEstoqueMinimo() {
+        return estoqueMinimo;
+    }
+
     public void setPrincipioAtivo(String principioAtivo) {
         this.principioAtivo = principioAtivo;
     }
@@ -74,6 +81,10 @@ public class Medicamento {
 
     public void setLaboratorio(String laboratorio) {
         this.laboratorio = laboratorio;
+    }
+
+    public void setEstoqueMinimo(Integer estoqueMinimo) {
+        this.estoqueMinimo = estoqueMinimo;
     }
 
     public void setId(Integer id) { 

@@ -143,4 +143,16 @@ class MedicamentoServiceTest {
         );
         verify(estoqueRepository, never()).save(any());
     }
+
+    @Test
+    @DisplayName("Deve impedir cadastro quando limite de estoque baixo for negativo")
+    void deveImpedirCadastro_QuandoEstoqueMinimoNegativo() {
+        medicamentoValido.setEstoqueMinimo(-1);
+
+        assertThrows(IllegalArgumentException.class, () ->
+                medicamentoService.cadastrarComEstoque(coordenador, medicamentoValido, estoqueValido)
+        );
+        verify(medicamentoRepository, never()).save(any());
+        verify(estoqueRepository, never()).save(any());
+    }
 }

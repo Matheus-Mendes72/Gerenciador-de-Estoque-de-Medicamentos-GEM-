@@ -106,6 +106,63 @@ class AlertaVencimentoServiceTest {
                 () -> service.buscarLotesProximosDoVencimento(null));
         assertThrows(IllegalArgumentException.class,
                 () -> service.buscarLotesVencimentoNoMes(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.buscarLotesVencidos(null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.estaVencido(estoqueComValidade(HOJE), null));
+    }
+
+    // =======================================================================
+    // TAREFA 3: Medicamentos já vencidos
+    // =======================================================================
+
+    @Test
+    @DisplayName("Deve identificar medicamentos cuja data de validade já passou")
+    void deveRetornarAlerta_QuandoMedicamentoJaVencido() {
+        LocalDate ontem = HOJE.minusDays(1);
+        Estoque vencido = estoqueComValidade(ontem);
+        when(estoqueRepository.findVencidos(HOJE))
+                .thenReturn(List.of(vencido));
+
+        List<Estoque> vencidos = service.buscarLotesVencidos(HOJE);
+
+        assertEquals(1, vencidos.size());
+        assertTrue(service.estaVencido(vencido, HOJE));
+        verify(estoqueRepository).findVencidos(HOJE);
+    }
+
+    @Test
+    @DisplayName("Medicamento que vence exatamente na data de referência ainda não está vencido")
+    void naoDeveConsiderarVencido_QuandoValidadeIgualADataReferencia() {
+        Estoque venceHoje = estoqueComValidade(HOJE);
+
+        assertFalse(venceHoje.isVencido(HOJE));
+        assertFalse(service.estaVencido(venceHoje, HOJE));
+    }
+
+    @Test
+    @DisplayName("Medicamento com validade futura ou nula não está vencido")
+    void naoDeveConsiderarVencido_QuandoValidadeFuturaOuNula() {
+        Estoque futuro = estoqueComValidade(HOJE.plusDays(1));
+        Estoque semValidade = estoqueComValidade(null);
+
+        assertFalse(service.estaVencido(futuro, HOJE));
+        assertFalse(service.estaVencido(semValidade, HOJE));
+        assertFalse(service.estaVencido(null, HOJE));
+    }
+
+    @Test
+    @DisplayName("Verificação diária agendada também consulta lotes vencidos")
+    void deveConsultarVencidos_NaVerificacaoDiaria() {
+        when(estoqueRepository.findVencidos(any(LocalDate.class))).thenReturn(List.of());
+        when(estoqueRepository.findByDataValidadeBetween(any(LocalDate.class), any(LocalDate.class))).thenReturn(List.of());
+        when(estoqueRepository.findByDataValidade(any(LocalDate.class))).thenReturn(List.of());
+
+        service.verificarVencimentosDiariamente();
+
+        verify(estoqueRepository, times(1)).findVencidos(any(LocalDate.class));
+        verify(estoqueRepository, times(1)).findByDataValidadeBetween(any(LocalDate.class), any(LocalDate.class));
+        verify(estoqueRepository, times(1)).findByDataValidade(any(LocalDate.class));
     }
 
     // =======================================================================

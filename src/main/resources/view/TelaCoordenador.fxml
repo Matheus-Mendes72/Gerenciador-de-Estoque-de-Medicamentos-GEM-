@@ -148,6 +148,15 @@
                     maxWidth="Infinity"/>
             </HBox>
 
+            <!-- Alerta Máximo: Medicamentos Vencidos -->
+            <VBox fx:id="alertasVencidosContainer" styleClass="alerta-vencido-container" spacing="8" managed="false" visible="false">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="⛔  Medicamentos VENCIDOS — Descarte / Ação Corretiva Imediata" styleClass="alerta-vencido-titulo"/>
+                    <Label fx:id="alertasVencidosBadge" text="0" styleClass="alerta-vencido-badge"/>
+                </HBox>
+                <VBox fx:id="alertasVencidosLista" spacing="6"/>
+            </VBox>
+
             <!-- Alerta Crítico: Lotes no Mês de Vencimento -->
             <VBox fx:id="alertasMesContainer" styleClass="alerta-mes-container" spacing="8" managed="false" visible="false">
                 <HBox alignment="CENTER_LEFT" spacing="10">
@@ -164,6 +173,15 @@
                     <Label fx:id="alertasBadge" text="0" styleClass="alerta-vencimento-badge"/>
                 </HBox>
                 <VBox fx:id="alertasLista" spacing="6"/>
+            </VBox>
+
+            <!-- Alertas de Estoque Baixo -->
+            <VBox fx:id="alertasEstoqueBaixoContainer" styleClass="alerta-estoque-baixo-container" spacing="8" managed="false" visible="false">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label text="📉  Medicamentos com ESTOQUE BAIXO — Reabastecimento Necessário" styleClass="alerta-estoque-baixo-titulo"/>
+                    <Label fx:id="alertasEstoqueBaixoBadge" text="0" styleClass="alerta-estoque-baixo-badge"/>
+                </HBox>
+                <VBox fx:id="alertasEstoqueBaixoLista" spacing="6"/>
             </VBox>
 
             <!-- Linha Principal de Conteúdo (Formulário + Resumo) -->

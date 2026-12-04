@@ -1,12 +1,13 @@
 package com.gem.view;
 
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import com.gem.model.CargoProfissional;
 import com.gem.model.Estoque;
 import com.gem.model.Usuario;
 import com.gem.security.SessaoUsuario;
+import com.gem.service.AlertaEstoqueBaixoService;
+import com.gem.service.AlertaEstoqueBaixoService.AlertaEstoqueBaixo;
 import com.gem.service.AlertaVencimentoService;
 
 import javafx.fxml.FXML;
@@ -23,6 +24,16 @@ public class CoordenadorViewController {
 
     @FXML
     private BorderPane root;
+
+    // Componentes de alerta máximo: medicamentos já vencidos
+    @FXML
+    private VBox alertasVencidosContainer;
+
+    @FXML
+    private VBox alertasVencidosLista;
+
+    @FXML
+    private Label alertasVencidosBadge;
 
     // Componentes de alerta de vencimento (60 dias)
     @FXML
@@ -44,20 +55,30 @@ public class CoordenadorViewController {
     @FXML
     private Label alertasMesBadge;
 
-    private static final DateTimeFormatter FORMATO_DATA =
-            DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    // Componentes de alerta de estoque baixo
+    @FXML
+    private VBox alertasEstoqueBaixoContainer;
+
+    @FXML
+    private VBox alertasEstoqueBaixoLista;
+
+    @FXML
+    private Label alertasEstoqueBaixoBadge;
 
     private final SessaoUsuario sessaoUsuario;
     private final ViewManager viewManager;
     private final AlertaVencimentoService alertaVencimentoService;
+    private final AlertaEstoqueBaixoService alertaEstoqueBaixoService;
 
     public CoordenadorViewController(
             SessaoUsuario sessaoUsuario,
             ViewManager viewManager,
-            AlertaVencimentoService alertaVencimentoService) {
+            AlertaVencimentoService alertaVencimentoService,
+            AlertaEstoqueBaixoService alertaEstoqueBaixoService) {
         this.sessaoUsuario = sessaoUsuario;
         this.viewManager = viewManager;
         this.alertaVencimentoService = alertaVencimentoService;
+        this.alertaEstoqueBaixoService = alertaEstoqueBaixoService;
     }
 
     @FXML
@@ -68,139 +89,61 @@ public class CoordenadorViewController {
 
     /**
      * Carrega os alertas de validade:
-     * 1. Alertas críticos de medicamentos no mês atual de vencimento (prioridade máxima).
-     * 2. Alertas preventivos de lotes a 60 dias do vencimento.
+     * 1. Alertas máximos de medicamentos já vencidos (prioridade máxima).
+     * 2. Alertas críticos de medicamentos no mês atual de vencimento.
+     * 3. Alertas preventivos de lotes a 60 dias do vencimento.
      */
     private void carregarAlertas() {
+        carregarAlertasVencidos();
         carregarAlertasMes();
         carregarAlertas60Dias();
+        carregarAlertasEstoqueBaixo();
+    }
+
+    private void carregarAlertasVencidos() {
+        List<Estoque> lotesVencidos = alertaVencimentoService.buscarLotesVencidos();
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasVencidosContainer,
+                alertasVencidosLista,
+                alertasVencidosBadge,
+                lotesVencidos,
+                estoque -> AlertaVencimentoCardHelper.criarItemAlertaVencido(estoque, null)
+        );
     }
 
     private void carregarAlertasMes() {
-        if (alertasMesContainer == null || alertasMesLista == null) {
-            return;
-        }
-
-        List<Estoque> lotesMes = alertaVencimentoService.buscarLotesVencimentoNoMes();
-
-        if (lotesMes.isEmpty()) {
-            alertasMesContainer.setVisible(false);
-            alertasMesContainer.setManaged(false);
-            return;
-        }
-
-        alertasMesLista.getChildren().clear();
-        for (Estoque estoque : lotesMes) {
-            alertasMesLista.getChildren().add(criarItemAlertaMes(estoque));
-        }
-
-        if (alertasMesBadge != null) {
-            alertasMesBadge.setText(String.valueOf(lotesMes.size()));
-        }
-
-        alertasMesContainer.setVisible(true);
-        alertasMesContainer.setManaged(true);
+        List<Estoque> lotesMes = alertaVencimentoService.buscarLotesVencimentoNoMes().stream()
+                .filter(estoque -> !alertaVencimentoService.estaVencido(estoque))
+                .toList();
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasMesContainer,
+                alertasMesLista,
+                alertasMesBadge,
+                lotesMes,
+                AlertaVencimentoCardHelper::criarItemAlertaMes
+        );
     }
 
     private void carregarAlertas60Dias() {
-        if (alertasContainer == null || alertasLista == null) {
-            return;
-        }
-
         List<Estoque> lotes60Dias = alertaVencimentoService.buscarLotesProximosDoVencimento();
-
-        if (lotes60Dias.isEmpty()) {
-            alertasContainer.setVisible(false);
-            alertasContainer.setManaged(false);
-            return;
-        }
-
-        alertasLista.getChildren().clear();
-        for (Estoque estoque : lotes60Dias) {
-            alertasLista.getChildren().add(criarItemAlerta60Dias(estoque));
-        }
-
-        if (alertasBadge != null) {
-            alertasBadge.setText(String.valueOf(lotes60Dias.size()));
-        }
-
-        alertasContainer.setVisible(true);
-        alertasContainer.setManaged(true);
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasContainer,
+                alertasLista,
+                alertasBadge,
+                lotes60Dias,
+                AlertaVencimentoCardHelper::criarItemAlerta60Dias
+        );
     }
 
-    private VBox criarItemAlertaMes(Estoque estoque) {
-        VBox item = new VBox(4);
-        item.getStyleClass().add("alerta-mes-item");
-
-        javafx.scene.layout.HBox headerItem = new javafx.scene.layout.HBox(10);
-        headerItem.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-
-        String nomeMed = estoque.getPrincipioAtivo() != null
-                ? estoque.getPrincipioAtivo()
-                : "Medicamento #" + estoque.getId();
-        if (estoque.getDose() != null && !estoque.getDose().isBlank()) {
-            nomeMed += " " + estoque.getDose();
-        }
-        Label labelMed = new Label(nomeMed);
-        labelMed.getStyleClass().add("alerta-mes-medicamento");
-
-        Label tagCritica = new Label("VENCE NESTE MÊS");
-        tagCritica.getStyleClass().add("alerta-mes-tag");
-
-        headerItem.getChildren().addAll(labelMed, tagCritica);
-
-        StringBuilder detalhe = new StringBuilder();
-        if (estoque.getPrincipioAtivo() != null) {
-            detalhe.append("Princípio Ativo: ").append(estoque.getPrincipioAtivo()).append("  |  ");
-        }
-        if (estoque.getLote() != null && !estoque.getLote().isBlank()) {
-            detalhe.append("Lote: ").append(estoque.getLote()).append("  |  ");
-        }
-        if (estoque.getDataValidade() != null) {
-            detalhe.append("Data exata de vencimento: ").append(estoque.getDataValidade().format(FORMATO_DATA));
-        }
-        if (estoque.getQuantidade() != null) {
-            detalhe.append("  |  Qtd disponível: ").append(estoque.getQuantidade());
-        }
-
-        Label labelDetalhe = new Label(detalhe.toString());
-        labelDetalhe.getStyleClass().add("alerta-mes-detalhe");
-
-        item.getChildren().addAll(headerItem, labelDetalhe);
-        return item;
-    }
-
-    private VBox criarItemAlerta60Dias(Estoque estoque) {
-        VBox item = new VBox(2);
-        item.getStyleClass().add("alerta-vencimento-item");
-
-        // Nome do medicamento
-        String nomeMed = estoque.getPrincipioAtivo() != null
-                ? estoque.getPrincipioAtivo()
-                : "Medicamento #" + estoque.getId();
-        if (estoque.getDose() != null && !estoque.getDose().isBlank()) {
-            nomeMed += " " + estoque.getDose();
-        }
-        Label labelMed = new Label(nomeMed);
-        labelMed.getStyleClass().add("alerta-vencimento-medicamento");
-
-        // Detalhe: lote + validade + quantidade
-        StringBuilder detalhe = new StringBuilder();
-        if (estoque.getLote() != null && !estoque.getLote().isBlank()) {
-            detalhe.append("Lote: ").append(estoque.getLote()).append("  |  ");
-        }
-        if (estoque.getDataValidade() != null) {
-            detalhe.append("Vence em: ").append(estoque.getDataValidade().format(FORMATO_DATA));
-        }
-        if (estoque.getQuantidade() != null) {
-            detalhe.append("  |  Qtd disponível: ").append(estoque.getQuantidade());
-        }
-
-        Label labelDetalhe = new Label(detalhe.toString());
-        labelDetalhe.getStyleClass().add("alerta-vencimento-detalhe");
-
-        item.getChildren().addAll(labelMed, labelDetalhe);
-        return item;
+    private void carregarAlertasEstoqueBaixo() {
+        List<AlertaEstoqueBaixo> itensBaixos = alertaEstoqueBaixoService.buscarMedicamentosComEstoqueBaixo();
+        AlertaVencimentoCardHelper.atualizarSecaoAlerta(
+                alertasEstoqueBaixoContainer,
+                alertasEstoqueBaixoLista,
+                alertasEstoqueBaixoBadge,
+                itensBaixos,
+                alerta -> AlertaVencimentoCardHelper.criarItemAlertaEstoqueBaixo(alerta, null)
+        );
     }
 
     @FXML
